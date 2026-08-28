@@ -38,7 +38,7 @@ export class LocalCatalogRepository implements CatalogRepository {
   getWarehouses() { return delay(warehouses); }
   searchProducts(keyword = '') {
     const normalized = keyword.trim().toLowerCase();
-    return delay(products.filter((product) => !normalized || `${product.sku} ${product.name}`.toLowerCase().includes(normalized)), 180);
+    return delay(products.filter((product) => !normalized || `${product.sku} ${product.name} ${product.category}`.toLowerCase().includes(normalized)), 180);
   }
   async checkInventory(input: InventoryCheckInput) {
     const shipments = readShipments().filter((shipment) => shipment.warehouseId === input.warehouseId);
@@ -80,4 +80,3 @@ export const repositories = {
   catalog: new LocalCatalogRepository(),
   shipments: new LocalShipmentRepository(),
 };
-
