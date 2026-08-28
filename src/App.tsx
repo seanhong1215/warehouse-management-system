@@ -1,20 +1,22 @@
-import { CssBaseline, ThemeProvider } from '@mui/material';
+import { lazy, Suspense } from 'react';
+import { Box, CircularProgress, CssBaseline, ThemeProvider } from '@mui/material';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { DemoAuthProvider, useDemoAuth } from './auth/DemoAuthContext';
 import { AppShell } from './components/AppShell';
 import { LoginPage } from './pages/LoginPage';
-import { DashboardPage } from './pages/DashboardPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
-import { ShipmentFormPage } from './pages/ShipmentFormPage';
 import { theme } from './theme';
+
+const DashboardPage = lazy(() => import('./pages/DashboardPage').then((module) => ({ default: module.DashboardPage })));
+const ShipmentFormPage = lazy(() => import('./pages/ShipmentFormPage').then((module) => ({ default: module.ShipmentFormPage })));
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } });
 
 function ProtectedRoutes() {
   const { session } = useDemoAuth();
   if (!session) return <Navigate to="/login" replace />;
-  return <AppShell><Routes><Route path="/dashboard" element={<DashboardPage />} /><Route path="/shipments/new" element={<ShipmentFormPage />} /><Route path="/inventory" element={<PlaceholderPage title="庫存管理" />} /><Route path="*" element={<Navigate to="/dashboard" replace />} /></Routes></AppShell>;
+  return <AppShell><Suspense fallback={<Box sx={{ minHeight: '60vh', display: 'grid', placeItems: 'center' }}><CircularProgress /></Box>}><Routes><Route path="/dashboard" element={<DashboardPage />} /><Route path="/shipments/new" element={<ShipmentFormPage />} /><Route path="/inventory" element={<PlaceholderPage title="庫存管理" />} /><Route path="*" element={<Navigate to="/dashboard" replace />} /></Routes></Suspense></AppShell>;
 }
 
 export default function App() {
