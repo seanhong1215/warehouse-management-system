@@ -4,6 +4,7 @@ import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { DemoAuthProvider, useDemoAuth } from './auth/DemoAuthContext';
 import { AppShell } from './components/AppShell';
 import { LoginPage } from './pages/LoginPage';
+import { DashboardPage } from './pages/DashboardPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { theme } from './theme';
 
@@ -12,7 +13,7 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30
 function ProtectedRoutes() {
   const { session } = useDemoAuth();
   if (!session) return <Navigate to="/login" replace />;
-  return <AppShell><Routes><Route path="/dashboard" element={<PlaceholderPage title="營運總覽" />} /><Route path="/shipments/new" element={<PlaceholderPage title="建立出貨單" />} /><Route path="*" element={<Navigate to="/dashboard" replace />} /></Routes></AppShell>;
+  return <AppShell><Routes><Route path="/dashboard" element={<DashboardPage />} /><Route path="/shipments/new" element={<PlaceholderPage title="建立出貨單" />} /><Route path="*" element={<Navigate to="/dashboard" replace />} /></Routes></AppShell>;
 }
 
 export default function App() {
