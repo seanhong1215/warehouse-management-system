@@ -6,6 +6,7 @@ import { AppShell } from './components/AppShell';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
+import { ShipmentFormPage } from './pages/ShipmentFormPage';
 import { theme } from './theme';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } });
@@ -13,7 +14,7 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30
 function ProtectedRoutes() {
   const { session } = useDemoAuth();
   if (!session) return <Navigate to="/login" replace />;
-  return <AppShell><Routes><Route path="/dashboard" element={<DashboardPage />} /><Route path="/shipments/new" element={<PlaceholderPage title="建立出貨單" />} /><Route path="*" element={<Navigate to="/dashboard" replace />} /></Routes></AppShell>;
+  return <AppShell><Routes><Route path="/dashboard" element={<DashboardPage />} /><Route path="/shipments/new" element={<ShipmentFormPage />} /><Route path="/inventory" element={<PlaceholderPage title="庫存管理" />} /><Route path="*" element={<Navigate to="/dashboard" replace />} /></Routes></AppShell>;
 }
 
 export default function App() {
