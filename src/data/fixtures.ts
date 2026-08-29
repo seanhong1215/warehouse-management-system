@@ -28,6 +28,7 @@ export const inventory: InventoryRecord[] = warehouses.flatMap((warehouse, wareh
     onHand: 18 + warehouseIndex * 16 + productIndex * 9,
     reserved: 0,
     reorderPoint: 24,
+    version: 1,
   })),
 );
 

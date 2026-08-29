@@ -13,6 +13,7 @@ import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded';
 import ReplayRoundedIcon from '@mui/icons-material/ReplayRounded';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Legend, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { repositories } from '../data/repositoryProvider';
+import { useDemoAuth } from '../auth/DemoAuthContext';
 
 const metricIcons = [LocalShippingRoundedIcon, MoveToInboxRoundedIcon, PendingActionsRoundedIcon, ProductionQuantityLimitsRoundedIcon, RouteRoundedIcon, ReportProblemRoundedIcon];
 const toneColor = { accent: '#eb6759', blue: '#4e7ce8', amber: '#e9a23b', red: '#d8515c', purple: '#8268d9', green: '#27a38b' };
@@ -22,6 +23,7 @@ function ChartCard({ title, eyebrow, children, action }: { title: string; eyebro
 }
 
 export function DashboardPage() {
+  const { can } = useDemoAuth();
   const queryClient = useQueryClient();
   const [range, setRange] = useState('7d');
   const summary = useQuery({ queryKey: ['dashboard'], queryFn: () => repositories.dashboard.getSummary() });
@@ -32,7 +34,7 @@ export function DashboardPage() {
   return <Box sx={{ p: { xs: 2, md: 3.5 }, maxWidth: 1720, mx: 'auto' }}>
     <Stack direction={{ xs: 'column', sm: 'row' }} alignItems={{ sm: 'flex-end' }} spacing={2} mb={3}>
       <Box><Typography variant="overline" color="primary" fontWeight={800} letterSpacing=".12em">LIVE OPERATIONS</Typography><Typography variant="h4">倉儲營運總覽</Typography><Typography color="text.secondary" mt={.7}>掌握今日流量、庫存健康度與最後一哩配送表現。</Typography></Box>
-      <Stack direction="row" spacing={1} sx={{ ml: { sm: 'auto' } }}><TextField select value={range} onChange={(event) => setRange(event.target.value)} sx={{ width: 130 }} aria-label="日期範圍"><MenuItem value="7d">最近 7 天</MenuItem><MenuItem value="30d">最近 30 天</MenuItem></TextField><MuiTooltip title="重置試用資料"><span><IconButton onClick={() => reset.mutate()} disabled={reset.isPending} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2 }} aria-label="重置試用資料"><ReplayRoundedIcon /></IconButton></span></MuiTooltip><IconButton onClick={() => summary.refetch()} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2 }} aria-label="重新整理"><RefreshRoundedIcon /></IconButton></Stack>
+      <Stack direction="row" spacing={1} sx={{ ml: { sm: 'auto' } }}><TextField select value={range} onChange={(event) => setRange(event.target.value)} sx={{ width: 130 }} aria-label="日期範圍"><MenuItem value="7d">最近 7 天</MenuItem><MenuItem value="30d">最近 30 天</MenuItem></TextField>{can('admin') && <MuiTooltip title="重置試用資料"><span><IconButton onClick={() => reset.mutate()} disabled={reset.isPending} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2 }} aria-label="重置試用資料"><ReplayRoundedIcon /></IconButton></span></MuiTooltip>}<IconButton onClick={() => summary.refetch()} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2 }} aria-label="重新整理"><RefreshRoundedIcon /></IconButton></Stack>
     </Stack>
 
     <Grid container spacing={2}>

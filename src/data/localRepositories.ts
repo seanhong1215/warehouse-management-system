@@ -1,6 +1,6 @@
 import { customers, dashboardFixture, inventory, products, warehouses } from './fixtures';
-import type { CatalogRepository, DashboardRepository, ExceptionRepository, InventoryRepository, ShipmentRepository } from './repositories';
-import type { CreateExceptionInput, CreateShipmentInput, DashboardSummary, InventoryCheckInput, InventoryOperationInput, InventoryRecord, OperationException, ReturnInput, Shipment, ShipmentStatus, StockMovement } from '../domain/types';
+import type { CatalogRepository, DashboardRepository, ExceptionRepository, InventoryRepository, ShipmentRepository, SystemRepository } from './repositories';
+import type { CreateExceptionInput, CreateShipmentInput, DashboardSummary, InventoryCheckInput, InventoryOperationInput, InventoryRecord, OperationException, ReturnInput, Shipment, ShipmentStatus, StockMovement, SystemStatus } from '../domain/types';
 
 export const STORAGE_KEYS = { session: 'flowops.demo.session', draft: 'flowops.shipment.draft.v1', shipments: 'flowops.shipments.v1', operations: 'flowops.operations.v2' } as const;
 
@@ -148,22 +148,25 @@ export class LocalInventoryRepository implements InventoryRepository {
     const referenceNo = `ST-${Date.now()}`;
     if (input.type === 'inbound') {
       record.onHand += input.quantity;
+      record.version += 1;
       addMovement(state, { type: 'inbound', productId: record.productId, warehouseId: record.warehouseId, locationId: record.locationId, quantity: input.quantity, balanceAfter: record.onHand, referenceNo, reason: input.reason });
     } else if (input.type === 'outbound') {
       if (input.quantity > available(record)) throw new Error('出庫數量不可超過可用庫存');
       record.onHand -= input.quantity;
+      record.version += 1;
       addMovement(state, { type: 'outbound', productId: record.productId, warehouseId: record.warehouseId, locationId: record.locationId, quantity: -input.quantity, balanceAfter: record.onHand, referenceNo, reason: input.reason });
     } else if (input.type === 'count') {
       if (input.quantity < record.reserved) throw new Error('盤點數量不可低於保留量');
       const difference = input.quantity - record.onHand;
       record.onHand = input.quantity;
+      record.version += 1;
       addMovement(state, { type: 'count', productId: record.productId, warehouseId: record.warehouseId, locationId: record.locationId, quantity: difference, balanceAfter: record.onHand, referenceNo, reason: input.reason });
     } else {
       if (!input.targetWarehouseId || input.targetWarehouseId === input.warehouseId) throw new Error('請選擇不同的目的倉庫');
       if (input.quantity > available(record)) throw new Error('調撥數量不可超過可用庫存');
       const target = state.inventory.find((row) => row.productId === input.productId && row.warehouseId === input.targetWarehouseId);
       if (!target) throw new Error('找不到目的倉庫庫存');
-      record.onHand -= input.quantity; target.onHand += input.quantity;
+      record.onHand -= input.quantity; target.onHand += input.quantity; record.version += 1; target.version += 1;
       addMovement(state, { type: 'transfer-out', productId: record.productId, warehouseId: record.warehouseId, locationId: record.locationId, quantity: -input.quantity, balanceAfter: record.onHand, referenceNo, reason: input.reason });
       addMovement(state, { type: 'transfer-in', productId: target.productId, warehouseId: target.warehouseId, locationId: target.locationId, quantity: input.quantity, balanceAfter: target.onHand, referenceNo, reason: input.reason });
     }
@@ -236,4 +239,12 @@ export class LocalExceptionRepository implements ExceptionRepository {
   }
 }
 
-export const repositories = { dashboard: new LocalDashboardRepository(), catalog: new LocalCatalogRepository(), inventory: new LocalInventoryRepository(), shipments: new LocalShipmentRepository(), exceptions: new LocalExceptionRepository() };
+export class LocalSystemRepository implements SystemRepository {
+  getStatus() {
+    const status: SystemStatus = { ok: true, service: 'flowops-local', environment: 'local', version: 'browser', database: 'connected', serverTime: timestamp(), sandboxExpiresAt: '', auditCount: 0 };
+    return delay(status);
+  }
+  getAuditLogs() { return delay([]); }
+}
+
+export const repositories = { dashboard: new LocalDashboardRepository(), catalog: new LocalCatalogRepository(), inventory: new LocalInventoryRepository(), shipments: new LocalShipmentRepository(), exceptions: new LocalExceptionRepository(), system: new LocalSystemRepository() };

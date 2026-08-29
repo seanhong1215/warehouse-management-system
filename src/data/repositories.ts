@@ -1,4 +1,4 @@
-import type { CreateExceptionInput, CreateShipmentInput, Customer, DashboardSummary, InventoryCheckInput, InventoryCheckResult, InventoryOperationInput, InventoryView, OperationException, Product, ReturnInput, Shipment, StockMovement, Warehouse } from '../domain/types';
+import type { AuditLog, CreateExceptionInput, CreateShipmentInput, Customer, DashboardSummary, InventoryCheckInput, InventoryCheckResult, InventoryOperationInput, InventoryView, OperationException, Product, ReturnInput, Shipment, StockMovement, SystemStatus, Warehouse } from '../domain/types';
 
 export interface DashboardRepository { getSummary(): Promise<DashboardSummary>; }
 export interface CatalogRepository {
@@ -26,4 +26,8 @@ export interface ExceptionRepository {
   getById(id: string): Promise<OperationException | undefined>;
   create(input: CreateExceptionInput): Promise<OperationException>;
   update(id: string, input: { assignee?: string; status?: OperationException['status']; resolution?: string }): Promise<OperationException>;
+}
+export interface SystemRepository {
+  getStatus(): Promise<SystemStatus>;
+  getAuditLogs(limit?: number): Promise<AuditLog[]>;
 }

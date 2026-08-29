@@ -13,8 +13,11 @@ import type {
   StockMovement,
   Warehouse,
   Customer,
+  AuditLog,
+  SystemStatus,
 } from '../domain/types';
-import type { CatalogRepository, DashboardRepository, ExceptionRepository, InventoryRepository, ShipmentRepository } from './repositories';
+import type { CatalogRepository, DashboardRepository, ExceptionRepository, InventoryRepository, ShipmentRepository, SystemRepository } from './repositories';
+import { mutationSecurityHeaders } from '../auth/sessionClient';
 
 interface ApiErrorBody { error?: string }
 
@@ -27,12 +30,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   headers.set('accept', 'application/json');
   if (init?.body) headers.set('content-type', 'application/json');
   if (init?.method && ['POST', 'PATCH'].includes(init.method)) headers.set('idempotency-key', idempotencyKey());
+  if (init?.method && ['POST', 'PATCH', 'DELETE'].includes(init.method)) {
+    for (const [name, value] of Object.entries(mutationSecurityHeaders())) headers.set(name, value);
+  }
   const response = await fetch(path, { ...init, headers, credentials: 'same-origin' });
   if (!response.ok) {
     let message = `API 要求失敗（${response.status}）`;
     try {
       const body = await response.json() as ApiErrorBody;
-      if (body.error) message = body.error;
+      if (body.error) message = `${body.error}${response.headers.get('x-request-id') ? `（Request ID: ${response.headers.get('x-request-id')}）` : ''}`;
     } catch { /* 使用預設錯誤訊息 */ }
     throw new Error(message);
   }
@@ -90,10 +96,16 @@ export class ApiExceptionRepository implements ExceptionRepository {
   }
 }
 
+export class ApiSystemRepository implements SystemRepository {
+  getStatus() { return request<SystemStatus>('/api/system/status'); }
+  getAuditLogs(limit = 50) { return request<AuditLog[]>(`/api/audit?limit=${limit}`); }
+}
+
 export const apiRepositories = {
   dashboard: new ApiDashboardRepository(),
   catalog: new ApiCatalogRepository(),
   inventory: new ApiInventoryRepository(),
   shipments: new ApiShipmentRepository(),
   exceptions: new ApiExceptionRepository(),
+  system: new ApiSystemRepository(),
 };

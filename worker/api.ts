@@ -50,6 +50,7 @@ function inventoryView(row: InventoryRow): InventoryView {
     onHand: row.on_hand,
     reserved: row.reserved,
     reorderPoint: row.reorder_point,
+    version: row.version,
     available: available(row),
     sku: products.find((item) => item.id === row.product_id)?.sku ?? row.product_id,
     productName: productName(row.product_id),
@@ -166,51 +167,62 @@ export async function operateInventory(context: RequestContext, input: Inventory
   const warehouseId = requiredText(input.warehouseId, '請選擇作業倉庫');
   const reason = requiredText(input.reason, '請填寫異動原因');
   const quantity = requiredInteger(input.quantity, '數量必須為有效整數', type === 'count' ? 0 : 1);
+  const expectedVersion = requiredInteger(input.expectedVersion, '庫存版本已失效，請重新整理後再試', 1);
   const source = await inventoryRecord(context.env.DB, context.sandboxId, warehouseId, productId);
   if (!source) throw new HttpError(404, '找不到庫存資料');
   const referenceNo = `ST-${Date.now()}`;
   const createdAt = now();
-  const statements: D1PreparedStatement[] = [];
+  const movements: D1PreparedStatement[] = [];
+
+  const assertUpdated = (changes: number | undefined) => {
+    if (!changes) throw new HttpError(409, '庫存已由其他作業更新，請重新整理後再試');
+  };
 
   if (type === 'inbound') {
     const balanceAfter = source.on_hand + quantity;
-    statements.push(
-      context.env.DB.prepare(`UPDATE inventory SET on_hand = ?, version = version + 1 WHERE sandbox_id = ? AND warehouse_id = ? AND product_id = ?`)
-        .bind(balanceAfter, context.sandboxId, warehouseId, productId),
-      movementStatement(context.env.DB, context.sandboxId, { type: 'inbound', productId, warehouseId, locationId: source.location_id, quantity, balanceAfter, referenceNo, reason }, createdAt),
-    );
+    const updated = await context.env.DB.prepare(`UPDATE inventory SET on_hand = on_hand + ?, version = version + 1 WHERE sandbox_id = ? AND warehouse_id = ? AND product_id = ? AND version = ?`)
+      .bind(quantity, context.sandboxId, warehouseId, productId, expectedVersion).run();
+    assertUpdated(updated.meta.changes);
+    movements.push(movementStatement(context.env.DB, context.sandboxId, { type: 'inbound', productId, warehouseId, locationId: source.location_id, quantity, balanceAfter, referenceNo, reason }, createdAt));
   } else if (type === 'outbound') {
     if (quantity > available(source)) throw new HttpError(409, '出庫數量不可超過可用庫存');
     const balanceAfter = source.on_hand - quantity;
-    statements.push(
-      context.env.DB.prepare(`UPDATE inventory SET on_hand = ?, version = version + 1 WHERE sandbox_id = ? AND warehouse_id = ? AND product_id = ?`)
-        .bind(balanceAfter, context.sandboxId, warehouseId, productId),
-      movementStatement(context.env.DB, context.sandboxId, { type: 'outbound', productId, warehouseId, locationId: source.location_id, quantity: -quantity, balanceAfter, referenceNo, reason }, createdAt),
-    );
+    const updated = await context.env.DB.prepare(`UPDATE inventory SET on_hand = on_hand - ?, version = version + 1 WHERE sandbox_id = ? AND warehouse_id = ? AND product_id = ? AND version = ? AND (on_hand - reserved) >= ?`)
+      .bind(quantity, context.sandboxId, warehouseId, productId, expectedVersion, quantity).run();
+    assertUpdated(updated.meta.changes);
+    movements.push(movementStatement(context.env.DB, context.sandboxId, { type: 'outbound', productId, warehouseId, locationId: source.location_id, quantity: -quantity, balanceAfter, referenceNo, reason }, createdAt));
   } else if (type === 'count') {
     if (quantity < source.reserved) throw new HttpError(409, '盤點數量不可低於保留量');
-    statements.push(
-      context.env.DB.prepare(`UPDATE inventory SET on_hand = ?, version = version + 1 WHERE sandbox_id = ? AND warehouse_id = ? AND product_id = ?`)
-        .bind(quantity, context.sandboxId, warehouseId, productId),
-      movementStatement(context.env.DB, context.sandboxId, { type: 'count', productId, warehouseId, locationId: source.location_id, quantity: quantity - source.on_hand, balanceAfter: quantity, referenceNo, reason }, createdAt),
-    );
+    const updated = await context.env.DB.prepare(`UPDATE inventory SET on_hand = ?, version = version + 1 WHERE sandbox_id = ? AND warehouse_id = ? AND product_id = ? AND version = ? AND reserved <= ?`)
+      .bind(quantity, context.sandboxId, warehouseId, productId, expectedVersion, quantity).run();
+    assertUpdated(updated.meta.changes);
+    movements.push(movementStatement(context.env.DB, context.sandboxId, { type: 'count', productId, warehouseId, locationId: source.location_id, quantity: quantity - source.on_hand, balanceAfter: quantity, referenceNo, reason }, createdAt));
   } else {
     const targetWarehouseId = requiredText(input.targetWarehouseId, '請選擇目的倉庫');
     if (targetWarehouseId === warehouseId) throw new HttpError(400, '請選擇不同的目的倉庫');
     if (quantity > available(source)) throw new HttpError(409, '調撥數量不可超過可用庫存');
     const target = await inventoryRecord(context.env.DB, context.sandboxId, targetWarehouseId, productId);
     if (!target) throw new HttpError(404, '找不到目的倉庫庫存');
-    statements.push(
-      context.env.DB.prepare(`UPDATE inventory SET on_hand = ?, version = version + 1 WHERE sandbox_id = ? AND warehouse_id = ? AND product_id = ?`)
-        .bind(source.on_hand - quantity, context.sandboxId, warehouseId, productId),
-      context.env.DB.prepare(`UPDATE inventory SET on_hand = ?, version = version + 1 WHERE sandbox_id = ? AND warehouse_id = ? AND product_id = ?`)
-        .bind(target.on_hand + quantity, context.sandboxId, targetWarehouseId, productId),
+    const targetExpectedVersion = requiredInteger(input.targetExpectedVersion, '目的倉庫版本已失效，請重新整理後再試', 1);
+    const updated = await context.env.DB.prepare(`
+      UPDATE inventory
+      SET on_hand = CASE WHEN warehouse_id = ? THEN on_hand - ? ELSE on_hand + ? END, version = version + 1
+      WHERE sandbox_id = ? AND product_id = ? AND warehouse_id IN (?, ?)
+        AND EXISTS (SELECT 1 FROM inventory source WHERE source.sandbox_id = ? AND source.product_id = ? AND source.warehouse_id = ? AND source.version = ? AND (source.on_hand - source.reserved) >= ?)
+        AND EXISTS (SELECT 1 FROM inventory target WHERE target.sandbox_id = ? AND target.product_id = ? AND target.warehouse_id = ? AND target.version = ?)
+    `).bind(
+      warehouseId, quantity, quantity, context.sandboxId, productId, warehouseId, targetWarehouseId,
+      context.sandboxId, productId, warehouseId, expectedVersion, quantity,
+      context.sandboxId, productId, targetWarehouseId, targetExpectedVersion,
+    ).run();
+    if (updated.meta.changes !== 2) throw new HttpError(409, '來源或目的庫存已更新，請重新整理後再試');
+    movements.push(
       movementStatement(context.env.DB, context.sandboxId, { type: 'transfer-out', productId, warehouseId, locationId: source.location_id, quantity: -quantity, balanceAfter: source.on_hand - quantity, referenceNo, reason }, createdAt),
       movementStatement(context.env.DB, context.sandboxId, { type: 'transfer-in', productId, warehouseId: targetWarehouseId, locationId: target.location_id, quantity, balanceAfter: target.on_hand + quantity, referenceNo, reason }, createdAt),
     );
   }
 
-  await context.env.DB.batch(statements);
+  await context.env.DB.batch(movements);
   await reallocateWaiting(context);
   return { ok: true };
 }

@@ -5,6 +5,39 @@ export type StockMovementType = 'inbound' | 'outbound' | 'count' | 'transfer-in'
 export type ExceptionStatus = 'open' | 'in_progress' | 'resolved';
 export type ExceptionSeverity = 'low' | 'medium' | 'high';
 export type ReturnDisposition = 'restock' | 'quarantine' | 'scrap';
+export type UserRole = 'admin' | 'inventory' | 'orders' | 'viewer';
+
+export interface UserSession {
+  userId: string;
+  email: string;
+  displayName: string;
+  role: UserRole;
+  csrfToken?: string;
+  expiresAt: string;
+}
+
+export interface AuditLog {
+  id: string;
+  requestId: string;
+  actorName: string;
+  actorRole: UserRole;
+  action: string;
+  resource: string;
+  details: Record<string, unknown>;
+  statusCode: number;
+  createdAt: string;
+}
+
+export interface SystemStatus {
+  ok: boolean;
+  service: string;
+  environment: string;
+  version: string;
+  database: 'connected';
+  serverTime: string;
+  sandboxExpiresAt: string;
+  auditCount: number;
+}
 
 export interface Contact {
   id: string;
@@ -44,6 +77,7 @@ export interface InventoryRecord {
   onHand: number;
   reserved: number;
   reorderPoint: number;
+  version: number;
 }
 
 export interface InventoryView extends InventoryRecord {
@@ -73,6 +107,8 @@ export interface InventoryOperationInput {
   quantity: number;
   reason: string;
   targetWarehouseId?: string;
+  expectedVersion?: number;
+  targetExpectedVersion?: number;
 }
 
 export interface ShipmentItem {
