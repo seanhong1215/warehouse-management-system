@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link as RouterLink } from 'react-router-dom';
 import { Box, Button, Card, CardContent, Chip, MenuItem, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
-import { repositories } from '../data/localRepositories';
+import { repositories } from '../data/repositoryProvider';
 import { shipmentStatusColors, shipmentStatusLabels } from '../features/operations/labels';
 
 export function OrdersPage() {

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link as RouterLink } from 'react-router-dom';
 import { Box, Button, Card, CardContent, Chip, MenuItem, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
-import { repositories } from '../data/localRepositories';
+import { repositories } from '../data/repositoryProvider';
 import { exceptionSeverityLabels, exceptionStatusLabels } from '../features/operations/labels';
 
 export function ExceptionsPage() {

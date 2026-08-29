@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import { Alert, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Grid, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
-import { repositories } from '../data/localRepositories';
+import { repositories } from '../data/repositoryProvider';
 import { shipmentStatusColors, shipmentStatusLabels } from '../features/operations/labels';
 import type { ExceptionSeverity, ReturnDisposition } from '../domain/types';
 

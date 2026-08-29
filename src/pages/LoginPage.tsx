@@ -5,6 +5,7 @@ import ShieldOutlinedIcon from '@mui/icons-material/ShieldOutlined';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import { Navigate } from 'react-router-dom';
 import { useDemoAuth } from '../auth/DemoAuthContext';
+import { dataMode } from '../data/repositoryProvider';
 
 export function LoginPage() {
   const { session, login } = useDemoAuth();
@@ -26,13 +27,17 @@ export function LoginPage() {
         <Typography sx={{ fontSize: 'clamp(46px,5vw,70px)', lineHeight: 1.02, fontWeight: 760, letterSpacing: '-.055em' }}>讓倉儲營運<br /><Box component="span" sx={{ color: '#ef7567' }}>清楚、快速、可控。</Box></Typography>
         <Typography sx={{ color: '#92a6bb', maxWidth: 520, mt: 3, fontSize: 17, lineHeight: 1.8 }}>從即時營運指標到多品項出貨流程，集中管理每一次倉儲決策。</Typography>
       </Box>
-      <Stack direction="row" spacing={4} sx={{ color: '#7890a8' }}><Stack direction="row" spacing={1}><ShieldOutlinedIcon /><Typography variant="body2">試用環境</Typography></Stack><Stack direction="row" spacing={1}><Inventory2OutlinedIcon /><Typography variant="body2">本機資料沙盒</Typography></Stack></Stack>
+      <Stack direction="row" spacing={4} sx={{ color: '#7890a8' }}><Stack direction="row" spacing={1}><ShieldOutlinedIcon /><Typography variant="body2">試用環境</Typography></Stack><Stack direction="row" spacing={1}><Inventory2OutlinedIcon /><Typography variant="body2">{dataMode === 'api' ? '匿名雲端沙盒' : '本機資料沙盒'}</Typography></Stack></Stack>
     </Box>
     <Box sx={{ bgcolor: '#f5f6f8', display: 'grid', placeItems: 'center', p: { xs: 2, sm: 5 } }}>
       <Card sx={{ width: '100%', maxWidth: 470, p: { xs: 3, sm: 4.5 }, border: 0, boxShadow: '0 24px 80px rgba(5,18,32,.18)' }}>
         <Box sx={{ display: { lg: 'none' }, mb: 3 }}><Typography variant="h5">FlowOps</Typography></Box>
         <Typography variant="h4">歡迎回來</Typography><Typography color="text.secondary" sx={{ mt: 1, mb: 3.5 }}>登入營運工作區，開始今天的出貨任務。</Typography>
-        <Alert severity="info" icon={<AutoAwesomeRoundedIcon />} sx={{ mb: 3, bgcolor: '#eef5ff' }}>目前為本機試用環境，帳號驗證與營運資料皆保存在此瀏覽器。</Alert>
+        <Alert severity="info" icon={<AutoAwesomeRoundedIcon />} sx={{ mb: 3, bgcolor: '#eef5ff' }}>
+          {dataMode === 'api'
+            ? '目前為匿名雲端試用環境；帳號驗證保存在此瀏覽器，營運資料存放於隔離的 Cloudflare D1 沙盒。'
+            : '目前為本機試用環境，帳號驗證與營運資料皆保存在此瀏覽器。'}
+        </Alert>
         {error && <Alert severity="error" sx={{ mb: 2 }}>帳號或密碼不正確，請使用試用帳號。</Alert>}
         <Box component="form" onSubmit={submit}>
           <Stack spacing={2.2}><TextField label="電子信箱" value={email} onChange={(event) => setEmail(event.target.value)} fullWidth required inputProps={{ 'data-testid': 'email' }} /><TextField label="密碼" type="password" value={password} onChange={(event) => setPassword(event.target.value)} fullWidth required inputProps={{ 'data-testid': 'password' }} /><Button type="submit" variant="contained" size="large" disabled={loading}>{loading ? <CircularProgress size={22} color="inherit" /> : '登入工作區'}</Button></Stack>

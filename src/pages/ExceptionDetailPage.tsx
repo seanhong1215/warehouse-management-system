@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import { Alert, Box, Button, Card, CardContent, Chip, Stack, TextField, Typography } from '@mui/material';
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
-import { repositories } from '../data/localRepositories';
+import { repositories } from '../data/repositoryProvider';
 import { exceptionSeverityLabels, exceptionStatusLabels } from '../features/operations/labels';
 
 export function ExceptionDetailPage() {

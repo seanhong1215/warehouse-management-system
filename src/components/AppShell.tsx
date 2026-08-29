@@ -10,6 +10,7 @@ import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
 import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import { useDemoAuth } from '../auth/DemoAuthContext';
+import { dataMode } from '../data/repositoryProvider';
 
 const drawerWidth = 248;
 const items = [
@@ -26,6 +27,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const location = useLocation();
   const { logout } = useDemoAuth();
+  const dateLabel = new Intl.DateTimeFormat('zh-TW', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    weekday: 'long',
+  }).format(new Date());
   const drawer = (
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', background: '#0c1827', color: '#dce6f3' }}>
       <Stack direction="row" alignItems="center" spacing={1.4} sx={{ px: 2.5, height: 76 }}>
@@ -44,7 +51,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </List>
       <Box sx={{ mt: 'auto', p: 2 }}>
         <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: '#132338', border: '1px solid #203650' }}>
-          <Typography variant="caption" sx={{ color: '#6f8aa6' }}>LOCAL WORKSPACE</Typography>
+          <Typography variant="caption" sx={{ color: '#6f8aa6' }}>{dataMode === 'api' ? 'CLOUDFLARE SANDBOX' : 'LOCAL WORKSPACE'}</Typography>
           <Typography variant="body2" fontWeight={700} mt={.4}>台灣營運中心</Typography>
           <Button onClick={logout} startIcon={<LogoutRoundedIcon />} size="small" sx={{ color: '#8ba0b6', mt: 1, px: 0 }}>登出系統</Button>
         </Box>
@@ -56,7 +63,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <Box component="main" sx={{ ml: desktop ? `${drawerWidth}px` : 0, minHeight: '100vh' }}>
       <Box component="header" sx={{ height: 70, px: { xs: 2, md: 3.5 }, bgcolor: 'rgba(255,255,255,.92)', borderBottom: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', position: 'sticky', top: 0, zIndex: 20, backdropFilter: 'blur(12px)' }}>
         {!desktop && <IconButton onClick={() => setOpen(true)} sx={{ mr: 1 }} aria-label="開啟選單"><MenuRoundedIcon /></IconButton>}
-        <Box><Typography variant="caption" color="text.secondary">2026年8月28日・星期五</Typography><Typography fontWeight={750} fontSize={15}>營運控制中心</Typography></Box>
+        <Box><Typography variant="caption" color="text.secondary">{dateLabel}</Typography><Typography fontWeight={750} fontSize={15}>營運控制中心</Typography></Box>
         <Button component={RouterLink} to="/shipments/new" startIcon={<AddRoundedIcon />} variant="contained" sx={{ ml: 'auto' }}>建立出貨單</Button>
       </Box>
       {children}

@@ -15,7 +15,7 @@ import FactCheckOutlinedIcon from '@mui/icons-material/FactCheckOutlined';
 import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
 import AutoAwesomeRoundedIcon from '@mui/icons-material/AutoAwesomeRounded';
 import { Link as RouterLink } from 'react-router-dom';
-import { repositories } from '../data/localRepositories';
+import { repositories } from '../data/repositoryProvider';
 import { clearShipmentDraft, readShipmentDraft, saveShipmentDraft } from '../features/shipment/shipmentDraft';
 import { shipmentSchema, type ShipmentFormValues } from '../features/shipment/shipmentSchema';
 

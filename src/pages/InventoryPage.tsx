@@ -5,7 +5,7 @@ import { Alert, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, Dia
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import SwapHorizRoundedIcon from '@mui/icons-material/SwapHorizRounded';
 import FactCheckRoundedIcon from '@mui/icons-material/FactCheckRounded';
-import { repositories } from '../data/localRepositories';
+import { repositories } from '../data/repositoryProvider';
 import type { InventoryOperationInput } from '../domain/types';
 
 const emptyOperation: InventoryOperationInput = { type: 'inbound', productId: '', warehouseId: '', quantity: 1, reason: '' };
