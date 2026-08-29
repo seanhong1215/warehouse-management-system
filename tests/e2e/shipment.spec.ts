@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 async function login(page: Page) {
   await page.goto('./#/login');
-  await page.getByRole('button', { name: '一鍵填入 Demo 帳號' }).click();
+  await page.getByRole('button', { name: '填入試用帳號' }).click();
   await page.getByRole('button', { name: '登入工作區' }).click();
   await expect(page.getByRole('heading', { name: '倉儲營運總覽' })).toBeVisible();
 }
@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
   await page.evaluate(() => localStorage.clear());
 });
 
-test('建立三品項出貨單並更新 Dashboard', async ({ page }) => {
+test('建立三品項訂單並完成揀貨、出貨與配送', async ({ page }) => {
   await login(page);
   await page.getByRole('link', { name: '建立出貨單' }).click();
   await expect(page.getByRole('heading', { name: '建立出貨單' })).toBeVisible();
@@ -45,10 +45,15 @@ test('建立三品項出貨單並更新 Dashboard', async ({ page }) => {
   await page.getByRole('button', { name: '儲存並繼續' }).click();
   await expect(page.getByText('商品明細・共 35 件')).toBeVisible();
   await page.getByRole('button', { name: '確認建立出貨單' }).click();
-  await expect(page.getByRole('heading', { name: '出貨單建立完成' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '出貨訂單建立完成' })).toBeVisible();
   await expect(page.getByTestId('created-order')).toHaveText('SO-20260828-001');
-  await page.getByRole('link', { name: '返回營運總覽' }).click();
-  await expect(page.getByText('1,285')).toBeVisible();
+  await page.getByRole('link', { name: '查看訂單詳情' }).click();
+  await expect(page.getByText('待揀貨', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '開始揀貨' }).click();
+  await page.getByRole('button', { name: '完成揀貨' }).click();
+  await page.getByRole('button', { name: '確認出貨' }).click();
+  await page.getByRole('button', { name: '完成配送' }).click();
+  await expect(page.getByText('已完成', { exact: true })).toBeVisible();
 });
 
 test('草稿在重新整理後保留目前內容', async ({ page }) => {
@@ -61,7 +66,7 @@ test('草稿在重新整理後保留目前內容', async ({ page }) => {
   await expect(page.getByLabel('客戶', { exact: true })).toHaveText(/森野生活選物/);
 });
 
-test('庫存不足時阻止進入物流步驟', async ({ page }) => {
+test('庫存不足時建立待補貨訂單與異常', async ({ page }) => {
   await login(page);
   await page.getByRole('link', { name: '建立出貨單' }).click();
   await chooseOption(page, '客戶', 'C-24018・森野生活選物');
@@ -72,6 +77,11 @@ test('庫存不足時阻止進入物流步驟', async ({ page }) => {
   await page.getByRole('button', { name: '儲存並繼續' }).click();
   await chooseOption(page, '出貨倉庫', 'WH-N01・北區物流中心');
   await page.getByRole('button', { name: '儲存並繼續' }).click();
-  await expect(page.getByText(/可用庫存僅 18 件/)).toBeVisible();
-  await expect(page.getByRole('heading', { name: '倉儲與揀貨設定' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '物流與收件資訊' })).toBeVisible();
+  await page.getByRole('button', { name: '儲存並繼續' }).click();
+  await page.getByRole('button', { name: '確認建立出貨單' }).click();
+  await expect(page.getByText(/進入待補貨並建立異常案件/)).toBeVisible();
+  await page.getByRole('link', { name: '查看訂單詳情' }).click();
+  await expect(page.getByText('待補貨', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: /EX-0001/ })).toBeVisible();
 });
