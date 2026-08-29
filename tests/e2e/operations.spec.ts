@@ -40,7 +40,10 @@ test('入庫過帳後同步更新可用庫存與流水', async ({ page }) => {
   await page.getByLabel('異動原因').fill('供應商到貨');
   await page.getByRole('button', { name: '確認過帳' }).click();
   await chooseOption(page, '倉庫', '北區物流中心');
-  const row = page.getByRole('row').filter({ hasText: 'SKU-A1024' });
+  const row = page
+    .getByRole('row')
+    .filter({ hasText: 'SKU-A1024' })
+    .filter({ hasText: '北區物流中心' });
   await expect(row).toContainText('23');
   await row.getByRole('link', { name: '查看流水' }).click();
   await expect(page.getByText('供應商到貨')).toBeVisible();
@@ -50,8 +53,12 @@ test('入庫過帳後同步更新可用庫存與流水', async ({ page }) => {
 test('庫存詳情在行動版不會造成頁面橫向溢出', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await login(page);
+  await page.getByRole('button', { name: '開啟選單' }).click();
   await page.getByRole('link', { name: '庫存管理' }).click();
-  const row = page.getByRole('row').filter({ hasText: 'SKU-A1024' });
+  const row = page
+    .getByRole('row')
+    .filter({ hasText: 'SKU-A1024' })
+    .filter({ hasText: '北區物流中心' });
   await row.getByRole('link', { name: '查看流水' }).click();
 
   await expect(page.getByTestId('inventory-detail-title')).toBeVisible();
