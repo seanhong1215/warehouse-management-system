@@ -26,3 +26,17 @@ npm run preview
 12. 以 360px 寬度確認側邊選單、列表與主要操作可使用。
 
 本版功能導覽影片已依上述核心流程更新；後續若調整主要流程或操作介面，應重新執行驗收並同步更新影片。
+
+## Cloudflare 全端驗收
+
+```bash
+npm run db:migrate:local
+npm run dev:cloudflare
+npm run test:e2e:cloudflare
+```
+
+1. 前往 `http://127.0.0.1:8787/#/login`，確認頁面顯示匿名雲端試用環境。
+2. 完成入庫、建立訂單、狀態推進與異常處理後重新整理，確認資料仍由 D1 保留。
+3. 使用無痕視窗開啟同一網址，確認看到獨立的初始庫存與空訂單。
+4. 點擊「重置試用資料」，確認只重置目前瀏覽器 sandbox。
+5. 確認 `/api/health` 回傳 `flowops-worker`，且完整 9 項 Cloudflare E2E 通過。

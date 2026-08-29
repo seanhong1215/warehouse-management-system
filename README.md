@@ -8,6 +8,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178c6?logo=typescript)](https://www.typescriptlang.org/)
 [![Playwright](https://img.shields.io/badge/E2E-Playwright-2ead33?logo=playwright)](https://playwright.dev/)
 [![GitHub Pages](https://img.shields.io/badge/Deploy-GitHub%20Pages-222?logo=github)](https://seanhong1215.github.io/warehouse-management-system/)
+[![Cloudflare](https://img.shields.io/badge/Full--stack-Workers%20%2B%20D1-f38020?logo=cloudflare)](./docs/CLOUDFLARE_FREE.md)
 
 [**線上系統**](https://seanhong1215.github.io/warehouse-management-system/) · [**41 秒功能導覽**](https://seanhong1215.github.io/warehouse-management-system/media/warehouse-demo.mp4) · [**測試策略**](#測試策略)
 
@@ -21,7 +22,9 @@
 
 FlowOps 是一套物流與倉儲營運管理前端，整合入庫、庫存、訂單配置、揀貨出貨、配送、退貨、異常追蹤與營運指標，提供可完整操作且資料互相連動的倉儲流程。
 
-現行版本以 fixtures 與 `localStorage` 提供範例資料，不會將使用者輸入傳送至外部服務。資料存取由 repository interfaces 隔離，可在保留既有頁面與互動邏輯的情況下改接 Cloudflare Worker＋D1。
+專案提供兩種資料模式：GitHub Pages 使用 fixtures 與版本化 `localStorage`；Cloudflare build 使用同網域 Worker REST API 與 D1。兩種模式共用 Repository interfaces 與相同 React 頁面，因此可獨立驗證前端備援及完整全端互動。
+
+Cloudflare 模式會以 HttpOnly cookie 建立 24 小時匿名 sandbox。各訪客的庫存、訂單、流水與異常資料互相隔離，不建立真實會員帳號，亦不應輸入真實個人資料。
 
 ### 試用帳號
 
@@ -80,10 +83,11 @@ FlowOps 是一套物流與倉儲營運管理前端，整合入庫、庫存、訂
 | Framework | React 19、TypeScript、Vite |
 | UI | MUI、Emotion、Recharts |
 | Form | React Hook Form、Zod |
-| Data | TanStack Query、Repository Pattern、fixtures、localStorage |
+| Data | TanStack Query、Repository Pattern、localStorage、Cloudflare D1 |
+| API | Cloudflare Worker REST API、匿名 sandbox、冪等 mutation |
 | Routing | React Router HashRouter |
 | Test | Vitest、React Testing Library、Playwright |
-| Delivery | GitHub Actions、GitHub Pages |
+| Delivery | GitHub Actions、GitHub Pages、Cloudflare Workers Static Assets |
 | Media | Playwright recording、ffmpeg-static、H.264 |
 
 ```text
@@ -93,11 +97,9 @@ TanStack Query + React Hook Form
        ↓
 Repository Interfaces
        ↓
-Local Repositories（預設實作）
-       ↓
-fixtures + versioned localStorage
-
-擴充：Local Repositories → API Repositories → Cloudflare Worker + D1
+Repository Provider
+       ├─ Local Repositories → fixtures + versioned localStorage
+       └─ API Repositories → Cloudflare Worker → D1 migrations
 ```
 
 ## 本機啟動
@@ -111,6 +113,15 @@ npm run dev
 
 開啟 `http://127.0.0.1:5173/#/login`。
 
+### 本機 Cloudflare 全端模式
+
+```bash
+npm run db:migrate:local
+npm run dev:cloudflare
+```
+
+開啟 `http://127.0.0.1:8787/#/login`。此模式使用 Wrangler 本機 Worker runtime 與持久化 D1，操作方式與遠端 `workers.dev` 版本相同。
+
 ## 測試策略
 
 ```bash
@@ -118,6 +129,7 @@ npm run lint              # ESLint
 npm run typecheck         # TypeScript
 npm run test:run          # Unit + component
 npm run test:e2e          # Playwright Chromium
+npm run test:e2e:cloudflare # Worker + D1 全端 E2E
 npm run build             # Production build
 npm run preview:smoke     # GitHub Pages 子路徑 production smoke
 npm run demo:video:check  # MP4 codec / duration / dimensions / size
@@ -133,6 +145,7 @@ npm run demo:video:check  # MP4 codec / duration / dimensions / size
 - reload 後恢復草稿。
 - 360px mobile navigation smoke test。
 - 360px 庫存詳情標題與異動表格無頁面橫向溢出。
+- 匿名 sandbox 資料隔離與 mutation 冪等重送。
 
 `master` push 後，GitHub Actions 會重新執行 lint、typecheck、unit/component、E2E 與正式 build；全部通過才部署 Pages。
 
@@ -154,7 +167,7 @@ npm run demo:video:check
 
 ## 全端擴充方向
 
-後續可將 `Local*Repository` 替換為 Cloudflare Worker API implementations，並以 D1 保存訂單、庫存、流水及異常資料。此升級定位為免費公開展示環境，不承擔正式營運或 SLA；詳細方案見 [Cloudflare 免費全端評估](./docs/CLOUDFLARE_FREE.md)。
+Cloudflare build 已使用 `Api*Repository`、Worker API 與 D1 保存訂單、庫存、流水及異常資料；GitHub Pages 繼續使用 `Local*Repository` 作為獨立備援展示。此架構定位為免費公開試用環境，不承擔正式營運或 SLA；完整建立、部署及維護方式見 [Cloudflare 免費全端操作](./docs/CLOUDFLARE_FREE.md)。
 
 ## 授權
 
