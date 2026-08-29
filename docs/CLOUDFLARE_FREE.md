@@ -92,6 +92,14 @@ npm run deploy:cloudflare
 
 部署完成後 Wrangler 會輸出 `https://<worker-name>.<subdomain>.workers.dev`。前往該網址的 `/#/login`，完成登入、入庫、訂單、異常與 Dashboard 驗收。
 
+也可讓完整 Cloudflare E2E 直接驗證遠端部署：
+
+```powershell
+$env:CLOUDFLARE_BASE_URL='https://<worker-name>.<subdomain>.workers.dev'
+npm run test:e2e:cloudflare
+Remove-Item Env:\CLOUDFLARE_BASE_URL
+```
+
 本專案不需要自訂網域、Pages project、R2、KV、Queues、Durable Objects 或付費監控。
 
 ## 公開試用資料規則
