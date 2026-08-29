@@ -1,0 +1,19 @@
+import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Link as RouterLink } from 'react-router-dom';
+import { Box, Button, Card, CardContent, Chip, MenuItem, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material';
+import AddRoundedIcon from '@mui/icons-material/AddRounded';
+import { repositories } from '../data/localRepositories';
+import { shipmentStatusColors, shipmentStatusLabels } from '../features/operations/labels';
+
+export function OrdersPage() {
+  const orders = useQuery({ queryKey: ['orders'], queryFn: () => repositories.shipments.list() });
+  const customers = useQuery({ queryKey: ['customers'], queryFn: () => repositories.catalog.getCustomers() });
+  const warehouses = useQuery({ queryKey: ['warehouses'], queryFn: () => repositories.catalog.getWarehouses() });
+  const [keyword, setKeyword] = useState(''); const [status, setStatus] = useState('all');
+  const rows = useMemo(() => (orders.data ?? []).filter((order) => {
+    const customer = customers.data?.find((item) => item.id === order.customerId)?.name ?? '';
+    return (status === 'all' || order.status === status) && `${order.orderNo} ${customer} ${order.recipient.name}`.toLowerCase().includes(keyword.toLowerCase());
+  }), [orders.data, customers.data, keyword, status]);
+  return <Box sx={{ p: { xs: 2, md: 3.5 }, maxWidth: 1450, mx: 'auto' }}><Stack direction={{ xs: 'column', sm: 'row' }} alignItems={{ sm: 'flex-end' }} spacing={2} mb={3}><Box><Typography variant="overline" color="primary" fontWeight={800}>ORDER CENTER</Typography><Typography variant="h4">訂單中心</Typography><Typography color="text.secondary" mt={.6}>追蹤庫存配置、揀貨、出貨與配送狀態。</Typography></Box><Button component={RouterLink} to="/shipments/new" variant="contained" startIcon={<AddRoundedIcon />} sx={{ ml: { sm: 'auto' } }}>建立出貨訂單</Button></Stack><Card><CardContent><Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} mb={2}><TextField label="搜尋單號、客戶或收件人" value={keyword} onChange={(event) => setKeyword(event.target.value)} sx={{ flex: 1 }} /><TextField select label="訂單狀態" value={status} onChange={(event) => setStatus(event.target.value)} sx={{ minWidth: 190 }}><MenuItem value="all">全部狀態</MenuItem>{Object.entries(shipmentStatusLabels).map(([value, label]) => <MenuItem key={value} value={value}>{label}</MenuItem>)}</TextField></Stack><TableContainer><Table size="small"><TableHead><TableRow><TableCell>訂單</TableCell><TableCell>客戶／收件人</TableCell><TableCell>倉庫</TableCell><TableCell align="right">品項／件數</TableCell><TableCell>狀態</TableCell><TableCell>建立時間</TableCell><TableCell /></TableRow></TableHead><TableBody>{rows.map((order) => <TableRow key={order.id} hover><TableCell><Typography fontWeight={800}>{order.orderNo}</Typography></TableCell><TableCell>{customers.data?.find((item) => item.id === order.customerId)?.name}<Typography display="block" variant="caption" color="text.secondary">{order.recipient.name}</Typography></TableCell><TableCell>{warehouses.data?.find((item) => item.id === order.warehouseId)?.name}</TableCell><TableCell align="right">{order.items.length} 項／{order.items.reduce((sum, item) => sum + item.quantity, 0)} 件</TableCell><TableCell><Chip size="small" color={shipmentStatusColors[order.status]} label={shipmentStatusLabels[order.status]} /></TableCell><TableCell>{new Date(order.createdAt).toLocaleDateString('zh-TW')}</TableCell><TableCell align="right"><Button component={RouterLink} to={`/orders/${order.id}`} size="small">查看詳情</Button></TableCell></TableRow>)}</TableBody></Table></TableContainer>{!rows.length && <Stack alignItems="center" spacing={1} py={6}><Typography color="text.secondary">尚無符合條件的訂單。</Typography><Button component={RouterLink} to="/shipments/new">建立第一張出貨訂單</Button></Stack>}</CardContent></Card></Box>;
+}

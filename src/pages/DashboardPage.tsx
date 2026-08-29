@@ -25,14 +25,14 @@ export function DashboardPage() {
   const queryClient = useQueryClient();
   const [range, setRange] = useState('7d');
   const summary = useQuery({ queryKey: ['dashboard'], queryFn: () => repositories.dashboard.getSummary() });
-  const reset = useMutation({ mutationFn: () => repositories.shipments.resetDemo(), onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ['dashboard'] }); } });
+  const reset = useMutation({ mutationFn: () => repositories.shipments.resetDemo(), onSuccess: async () => { await Promise.all(['dashboard', 'inventory', 'orders', 'exceptions'].map((key) => queryClient.invalidateQueries({ queryKey: [key] }))); } });
   if (summary.isLoading) return <Box sx={{ p: { xs: 2, md: 3.5 } }}><Skeleton width={260} height={56} /><Grid container spacing={2} mt={1}>{Array.from({ length: 6 }).map((_, index) => <Grid key={index} size={{ xs: 12, sm: 6, xl: 2 }}><Skeleton variant="rounded" height={150} /></Grid>)}</Grid><Skeleton variant="rounded" height={360} sx={{ mt: 3 }} /></Box>;
   if (summary.isError || !summary.data) return <Box sx={{ p: 4 }}><Alert severity="error" action={<Button onClick={() => summary.refetch()}>重新載入</Button>}>營運資料載入失敗，請稍後重試。</Alert></Box>;
   const data = summary.data;
   return <Box sx={{ p: { xs: 2, md: 3.5 }, maxWidth: 1720, mx: 'auto' }}>
     <Stack direction={{ xs: 'column', sm: 'row' }} alignItems={{ sm: 'flex-end' }} spacing={2} mb={3}>
       <Box><Typography variant="overline" color="primary" fontWeight={800} letterSpacing=".12em">LIVE OPERATIONS</Typography><Typography variant="h4">倉儲營運總覽</Typography><Typography color="text.secondary" mt={.7}>掌握今日流量、庫存健康度與最後一哩配送表現。</Typography></Box>
-      <Stack direction="row" spacing={1} sx={{ ml: { sm: 'auto' } }}><TextField select value={range} onChange={(event) => setRange(event.target.value)} sx={{ width: 130 }} aria-label="日期範圍"><MenuItem value="7d">最近 7 天</MenuItem><MenuItem value="30d">最近 30 天</MenuItem></TextField><MuiTooltip title="重置本機 Demo 資料"><span><IconButton onClick={() => reset.mutate()} disabled={reset.isPending} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2 }} aria-label="重置 Demo 資料"><ReplayRoundedIcon /></IconButton></span></MuiTooltip><IconButton onClick={() => summary.refetch()} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2 }} aria-label="重新整理"><RefreshRoundedIcon /></IconButton></Stack>
+      <Stack direction="row" spacing={1} sx={{ ml: { sm: 'auto' } }}><TextField select value={range} onChange={(event) => setRange(event.target.value)} sx={{ width: 130 }} aria-label="日期範圍"><MenuItem value="7d">最近 7 天</MenuItem><MenuItem value="30d">最近 30 天</MenuItem></TextField><MuiTooltip title="重置本機試用資料"><span><IconButton onClick={() => reset.mutate()} disabled={reset.isPending} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2 }} aria-label="重置試用資料"><ReplayRoundedIcon /></IconButton></span></MuiTooltip><IconButton onClick={() => summary.refetch()} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2 }} aria-label="重新整理"><RefreshRoundedIcon /></IconButton></Stack>
     </Stack>
 
     <Grid container spacing={2}>

@@ -5,18 +5,23 @@ import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { DemoAuthProvider, useDemoAuth } from './auth/DemoAuthContext';
 import { AppShell } from './components/AppShell';
 import { LoginPage } from './pages/LoginPage';
-import { PlaceholderPage } from './pages/PlaceholderPage';
 import { theme } from './theme';
 
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then((module) => ({ default: module.DashboardPage })));
 const ShipmentFormPage = lazy(() => import('./pages/ShipmentFormPage').then((module) => ({ default: module.ShipmentFormPage })));
+const InventoryPage = lazy(() => import('./pages/InventoryPage').then((module) => ({ default: module.InventoryPage })));
+const InventoryDetailPage = lazy(() => import('./pages/InventoryDetailPage').then((module) => ({ default: module.InventoryDetailPage })));
+const OrdersPage = lazy(() => import('./pages/OrdersPage').then((module) => ({ default: module.OrdersPage })));
+const OrderDetailPage = lazy(() => import('./pages/OrderDetailPage').then((module) => ({ default: module.OrderDetailPage })));
+const ExceptionsPage = lazy(() => import('./pages/ExceptionsPage').then((module) => ({ default: module.ExceptionsPage })));
+const ExceptionDetailPage = lazy(() => import('./pages/ExceptionDetailPage').then((module) => ({ default: module.ExceptionDetailPage })));
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } });
 
 function ProtectedRoutes() {
   const { session } = useDemoAuth();
   if (!session) return <Navigate to="/login" replace />;
-  return <AppShell><Suspense fallback={<Box sx={{ minHeight: '60vh', display: 'grid', placeItems: 'center' }}><CircularProgress /></Box>}><Routes><Route path="/dashboard" element={<DashboardPage />} /><Route path="/shipments/new" element={<ShipmentFormPage />} /><Route path="/inventory" element={<PlaceholderPage title="庫存管理" />} /><Route path="*" element={<Navigate to="/dashboard" replace />} /></Routes></Suspense></AppShell>;
+  return <AppShell><Suspense fallback={<Box sx={{ minHeight: '60vh', display: 'grid', placeItems: 'center' }}><CircularProgress /></Box>}><Routes><Route path="/dashboard" element={<DashboardPage />} /><Route path="/shipments/new" element={<ShipmentFormPage />} /><Route path="/inventory" element={<InventoryPage />} /><Route path="/inventory/:warehouseId/:productId" element={<InventoryDetailPage />} /><Route path="/orders" element={<OrdersPage />} /><Route path="/orders/:orderId" element={<OrderDetailPage />} /><Route path="/exceptions" element={<ExceptionsPage />} /><Route path="/exceptions/:exceptionId" element={<ExceptionDetailPage />} /><Route path="*" element={<Navigate to="/dashboard" replace />} /></Routes></Suspense></AppShell>;
 }
 
 export default function App() {

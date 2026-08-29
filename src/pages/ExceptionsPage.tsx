@@ -1,0 +1,13 @@
+import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Link as RouterLink } from 'react-router-dom';
+import { Box, Button, Card, CardContent, Chip, MenuItem, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
+import { repositories } from '../data/localRepositories';
+import { exceptionSeverityLabels, exceptionStatusLabels } from '../features/operations/labels';
+
+export function ExceptionsPage() {
+  const issues = useQuery({ queryKey: ['exceptions'], queryFn: () => repositories.exceptions.list() }); const orders = useQuery({ queryKey: ['orders'], queryFn: () => repositories.shipments.list() });
+  const [status, setStatus] = useState('all');
+  const rows = useMemo(() => (issues.data ?? []).filter((item) => status === 'all' || item.status === status), [issues.data, status]);
+  return <Box sx={{ p: { xs: 2, md: 3.5 }, maxWidth: 1300, mx: 'auto' }}><Typography variant="overline" color="primary" fontWeight={800}>EXCEPTION TRACKING</Typography><Typography variant="h4">異常追蹤</Typography><Typography color="text.secondary" mt={.6} mb={3}>集中處理缺貨、配送與退貨異常，未結案案件會暫停訂單流程。</Typography><Card><CardContent><TextField select label="案件狀態" value={status} onChange={(event) => setStatus(event.target.value)} sx={{ minWidth: 190, mb: 2 }}><MenuItem value="all">全部狀態</MenuItem>{Object.entries(exceptionStatusLabels).map(([value, label]) => <MenuItem key={value} value={value}>{label}</MenuItem>)}</TextField><Table size="small"><TableHead><TableRow><TableCell>案件</TableCell><TableCell>關聯訂單</TableCell><TableCell>嚴重度</TableCell><TableCell>負責人</TableCell><TableCell>狀態</TableCell><TableCell>更新時間</TableCell><TableCell /></TableRow></TableHead><TableBody>{rows.map((item) => <TableRow key={item.id} hover><TableCell><Typography fontWeight={800}>{item.caseNo}</Typography><Typography variant="caption" color="text.secondary">{item.title}</Typography></TableCell><TableCell>{orders.data?.find((order) => order.id === item.shipmentId)?.orderNo ?? '—'}</TableCell><TableCell><Chip size="small" color={item.severity === 'high' ? 'error' : item.severity === 'medium' ? 'warning' : 'default'} label={exceptionSeverityLabels[item.severity]} /></TableCell><TableCell>{item.assignee || '尚未指派'}</TableCell><TableCell>{exceptionStatusLabels[item.status]}</TableCell><TableCell>{new Date(item.updatedAt).toLocaleString('zh-TW')}</TableCell><TableCell align="right"><Button component={RouterLink} to={`/exceptions/${item.id}`} size="small">處理案件</Button></TableCell></TableRow>)}</TableBody></Table>{!rows.length && <Stack alignItems="center" py={6}><Typography color="text.secondary">目前沒有符合條件的異常案件。</Typography></Stack>}</CardContent></Card></Box>;
+}
