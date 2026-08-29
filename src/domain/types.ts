@@ -1,6 +1,10 @@
-export type ShipmentStatus = 'draft' | 'ready' | 'picking' | 'shipping' | 'exception';
+export type ShipmentStatus = 'awaiting_stock' | 'ready' | 'picking' | 'ready_to_ship' | 'shipping' | 'completed' | 'cancelled';
 export type PickingMethod = 'single' | 'batch' | 'zone';
 export type LogisticsMethod = 'black-cat' | 'hct' | 'self-pickup';
+export type StockMovementType = 'inbound' | 'outbound' | 'count' | 'transfer-in' | 'transfer-out' | 'return' | 'scrap';
+export type ExceptionStatus = 'open' | 'in_progress' | 'resolved';
+export type ExceptionSeverity = 'low' | 'medium' | 'high';
+export type ReturnDisposition = 'restock' | 'quarantine' | 'scrap';
 
 export interface Contact {
   id: string;
@@ -36,7 +40,39 @@ export interface Warehouse {
 export interface InventoryRecord {
   productId: string;
   warehouseId: string;
+  locationId: string;
+  onHand: number;
+  reserved: number;
+  reorderPoint: number;
+}
+
+export interface InventoryView extends InventoryRecord {
+  sku: string;
+  productName: string;
+  warehouseName: string;
   available: number;
+}
+
+export interface StockMovement {
+  id: string;
+  type: StockMovementType;
+  productId: string;
+  warehouseId: string;
+  locationId: string;
+  quantity: number;
+  balanceAfter: number;
+  referenceNo: string;
+  reason: string;
+  createdAt: string;
+}
+
+export interface InventoryOperationInput {
+  type: 'inbound' | 'outbound' | 'count' | 'transfer';
+  productId: string;
+  warehouseId: string;
+  quantity: number;
+  reason: string;
+  targetWarehouseId?: string;
 }
 
 export interface ShipmentItem {
@@ -64,6 +100,9 @@ export interface Shipment {
   notes: string;
   status: ShipmentStatus;
   createdAt: string;
+  updatedAt: string;
+  history: Array<{ status: ShipmentStatus; label: string; createdAt: string }>;
+  returnedAt?: string;
 }
 
 export interface CreateShipmentInput {
@@ -104,3 +143,28 @@ export interface InventoryCheckResult {
   rows: Array<{ productId: string; requested: number; available: number; valid: boolean }>;
 }
 
+export interface OperationException {
+  id: string;
+  caseNo: string;
+  shipmentId: string;
+  title: string;
+  description: string;
+  severity: ExceptionSeverity;
+  status: ExceptionStatus;
+  assignee: string;
+  resolution: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateExceptionInput {
+  shipmentId: string;
+  title: string;
+  description: string;
+  severity: ExceptionSeverity;
+}
+
+export interface ReturnInput {
+  shipmentId: string;
+  dispositions: Array<{ productId: string; disposition: ReturnDisposition }>;
+}
