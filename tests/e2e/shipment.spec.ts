@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 async function login(page: Page) {
-  await page.goto('/#/login');
+  await page.goto('./#/login');
   await page.getByRole('button', { name: '一鍵填入 Demo 帳號' }).click();
   await page.getByRole('button', { name: '登入工作區' }).click();
   await expect(page.getByRole('heading', { name: '倉儲營運總覽' })).toBeVisible();
@@ -13,7 +13,7 @@ async function chooseOption(page: Page, label: string, option: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await page.goto('./');
   await page.evaluate(() => localStorage.clear());
 });
 

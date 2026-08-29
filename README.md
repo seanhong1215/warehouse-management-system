@@ -113,6 +113,7 @@ npm run typecheck         # TypeScript
 npm run test:run          # Unit + component
 npm run test:e2e          # Playwright Chromium
 npm run build             # Production build
+npm run preview:smoke     # GitHub Pages 子路徑 production smoke
 npm run demo:video:check  # MP4 codec / duration / dimensions / size
 ```
 
@@ -150,4 +151,3 @@ npm run demo:video:check
 ## 授權
 
 [MIT](./LICENSE)・僅使用虛構展示資料，請勿輸入真實個資。
-
