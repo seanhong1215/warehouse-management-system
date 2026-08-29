@@ -9,7 +9,7 @@
 [![Playwright](https://img.shields.io/badge/E2E-Playwright-2ead33?logo=playwright)](https://playwright.dev/)
 [![GitHub Pages](https://img.shields.io/badge/Deploy-GitHub%20Pages-222?logo=github)](https://seanhong1215.github.io/warehouse-management-system/)
 
-[**線上系統**](https://seanhong1215.github.io/warehouse-management-system/) · [**36 秒功能導覽**](https://seanhong1215.github.io/warehouse-management-system/media/warehouse-demo.mp4) · [**測試策略**](#測試策略)
+[**線上系統**](https://seanhong1215.github.io/warehouse-management-system/) · [**41 秒功能導覽**](https://seanhong1215.github.io/warehouse-management-system/media/warehouse-demo.mp4) · [**測試策略**](#測試策略)
 
 <a href="https://seanhong1215.github.io/warehouse-management-system/">
   <img src="./public/media/warehouse-demo-poster.webp" alt="FlowOps 倉儲營運總覽" width="100%" />
@@ -132,6 +132,7 @@ npm run demo:video:check  # MP4 codec / duration / dimensions / size
 - 缺貨訂單建立異常，補貨後自動配置並結案。
 - reload 後恢復草稿。
 - 360px mobile navigation smoke test。
+- 360px 庫存詳情標題與異動表格無頁面橫向溢出。
 
 `master` push 後，GitHub Actions 會重新執行 lint、typecheck、unit/component、E2E 與正式 build；全部通過才部署 Pages。
 
@@ -147,7 +148,7 @@ npm run demo:video:check
 - `public/media/warehouse-demo.mp4`
 - `public/media/warehouse-demo-poster.webp`
 
-影片規格為 1440×810、H.264、yuv420p、30–60 秒且低於 10MB。現有影片保留第一版流程；第二版影片會在功能驗收完成後更新。
+影片規格為 1440×810、H.264、yuv420p、30–60 秒且低於 10MB。現有影片涵蓋 Dashboard、庫存入庫與流水、動態訂單表單、缺貨配置、訂單中心及異常追蹤。
 
 外部網站的媒體嵌入方式見 [docs/MEDIA_EMBED.md](./docs/MEDIA_EMBED.md)。
 
