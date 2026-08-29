@@ -13,7 +13,7 @@
     {
       "binding": "DB",
       "database_name": "flowops-warehouse-demo",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "23e38a33-8afa-4185-8a1d-ffae00b574df",
       "migrations_dir": "migrations"
     }
   ],
