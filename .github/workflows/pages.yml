@@ -44,6 +44,9 @@ jobs:
       - name: 端對端測試
         run: npm run test:e2e
 
+      - name: Cloudflare Worker 與 D1 端對端測試
+        run: npm run test:e2e:cloudflare
+
       - name: 保留失敗診斷
         if: failure()
         uses: actions/upload-artifact@v4

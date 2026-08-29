@@ -46,7 +46,7 @@ test('建立三品項訂單並完成揀貨、出貨與配送', async ({ page }) 
   await expect(page.getByText('商品明細・共 35 件')).toBeVisible();
   await page.getByRole('button', { name: '確認建立出貨單' }).click();
   await expect(page.getByRole('heading', { name: '出貨訂單建立完成' })).toBeVisible();
-  await expect(page.getByTestId('created-order')).toHaveText('SO-20260828-001');
+  await expect(page.getByTestId('created-order')).toHaveText(/^SO-\d{8}-001$/);
   await page.getByRole('link', { name: '查看訂單詳情' }).click();
   await expect(page.getByText('待揀貨', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '開始揀貨' }).click();
