@@ -2,7 +2,7 @@
 
 # FlowOps Warehouse OS
 
-**物流／倉儲營運管理系統・React 前端實作**
+**物流／倉儲營運管理系統・Cloudflare 全端營運模擬**
 
 [![React](https://img.shields.io/badge/React-19-149eca?logo=react)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178c6?logo=typescript)](https://www.typescriptlang.org/)
@@ -10,9 +10,9 @@
 [![GitHub Pages](https://img.shields.io/badge/Deploy-GitHub%20Pages-222?logo=github)](https://seanhong1215.github.io/warehouse-management-system/)
 [![Cloudflare](https://img.shields.io/badge/Full--stack-Workers%20%2B%20D1-f38020?logo=cloudflare)](./docs/CLOUDFLARE_FREE.md)
 
-[**線上系統**](https://seanhong1215.github.io/warehouse-management-system/) · [**41 秒功能導覽**](https://seanhong1215.github.io/warehouse-management-system/media/warehouse-demo.mp4) · [**測試策略**](#測試策略)
+[**Production**](https://flowops-warehouse-demo.shawnhong1215.workers.dev/) · [**Staging**](https://flowops-warehouse-staging.shawnhong1215.workers.dev/) · [**前端備援**](https://seanhong1215.github.io/warehouse-management-system/) · [**41 秒功能導覽**](https://seanhong1215.github.io/warehouse-management-system/media/warehouse-demo.mp4)
 
-<a href="https://seanhong1215.github.io/warehouse-management-system/">
+<a href="https://flowops-warehouse-demo.shawnhong1215.workers.dev/">
   <img src="./public/media/warehouse-demo-poster.webp" alt="FlowOps 倉儲營運總覽" width="100%" />
 </a>
 
@@ -20,22 +20,22 @@
 
 ## 專案定位
 
-FlowOps 是一套物流與倉儲營運管理前端，整合入庫、庫存、訂單配置、揀貨出貨、配送、退貨、異常追蹤與營運指標，提供可完整操作且資料互相連動的倉儲流程。
+FlowOps 是一套物流與倉儲營運管理全端系統，整合入庫、庫存、訂單配置、揀貨出貨、配送、退貨、異常追蹤與營運指標，提供可完整操作且資料互相連動的倉儲流程。
 
 專案提供兩種資料模式：GitHub Pages 使用 fixtures 與版本化 `localStorage`；Cloudflare build 使用同網域 Worker REST API 與 D1。兩種模式共用 Repository interfaces 與相同 React 頁面，因此可獨立驗證前端備援及完整全端互動。
 
-Cloudflare 模式會以 HttpOnly cookie 建立 24 小時匿名 sandbox。各訪客的庫存、訂單、流水與異常資料互相隔離，不建立真實會員帳號，亦不應輸入真實個人資料。
+Cloudflare 模式由 Worker 驗證帳號與角色，使用 HttpOnly session cookie、CSRF token 與 24 小時資料 sandbox。各訪客的庫存、訂單、流水、異常及稽核資料互相隔離；公開帳號僅供流程模擬，不應輸入真實個人資料。
 
 ### 試用帳號
 
 登入頁提供預填試用帳號功能，亦可使用下列資訊登入：
 
-```text
-帳號：demo@flowops.tw
-密碼：FlowOps2026!
-```
-
-> 試用登入由瀏覽器端模擬，未包含伺服器端身分驗證與權限控管，不適用於正式環境。
+| 角色 | 帳號 | 密碼 | 主要權限 |
+|---|---|---|---|
+| 管理員 | `demo@flowops.tw` | `FlowOps2026!` | 全部操作、重置與稽核 |
+| 庫存人員 | `inventory@flowops.tw` | `Stock2026!` | 入庫、盤點、調撥與訂單作業推進 |
+| 訂單人員 | `orders@flowops.tw` | `Orders2026!` | 建立訂單、訂單推進與異常處理 |
+| 主管唯讀 | `viewer@flowops.tw` | `View2026!` | 營運資料、系統狀態與稽核檢視 |
 
 ## 核心功能
 
@@ -50,6 +50,10 @@ Cloudflare 模式會以 HttpOnly cookie 建立 24 小時匿名 sandbox。各訪�
 - 缺貨自動建立異常，補貨後重新配置並結案。
 - 訂單取消釋放保留量；良品退貨回補庫存。
 - 各項作業同步更新 Dashboard。
+- Worker 伺服器 session、四角色 RBAC、CSRF 與登入限流。
+- Request ID、安全回應標頭、操作稽核與系統健康狀態。
+- 庫存版本控制，過期畫面不可覆寫較新的庫存結果。
+- Local、Staging、Production 三套環境與獨立 D1。
 - 360px、768px、1440px 響應式後台 UI。
 - Vitest、React Testing Library、Playwright E2E 與 GitHub Actions 品質閘門。
 
@@ -84,10 +88,10 @@ Cloudflare 模式會以 HttpOnly cookie 建立 24 小時匿名 sandbox。各訪�
 | UI | MUI、Emotion、Recharts |
 | Form | React Hook Form、Zod |
 | Data | TanStack Query、Repository Pattern、localStorage、Cloudflare D1 |
-| API | Cloudflare Worker REST API、匿名 sandbox、冪等 mutation |
+| API | Cloudflare Worker REST API、session、RBAC、CSRF、rate limit、冪等 mutation |
 | Routing | React Router HashRouter |
 | Test | Vitest、React Testing Library、Playwright |
-| Delivery | GitHub Actions、GitHub Pages、Cloudflare Workers Static Assets |
+| Delivery | GitHub Actions、GitHub Pages、Cloudflare Staging／Production |
 | Media | Playwright recording、ffmpeg-static、H.264 |
 
 ```text
@@ -99,7 +103,7 @@ Repository Interfaces
        ↓
 Repository Provider
        ├─ Local Repositories → fixtures + versioned localStorage
-       └─ API Repositories → Cloudflare Worker → D1 migrations
+       └─ API Repositories → Worker Auth / RBAC / Audit → D1 migrations
 ```
 
 ## 本機啟動
@@ -146,8 +150,12 @@ npm run demo:video:check  # MP4 codec / duration / dimensions / size
 - 360px mobile navigation smoke test。
 - 360px 庫存詳情標題與異動表格無頁面橫向溢出。
 - 匿名 sandbox 資料隔離與 mutation 冪等重送。
+- 伺服器 session、CSRF、角色拒絕與登出失效。
+- Request ID、安全標頭、操作稽核與系統狀態。
+- 庫存 optimistic locking 與 stale version 409。
+- 主管唯讀角色的導覽與寫入入口限制。
 
-`master` push 後，GitHub Actions 會重新執行 lint、typecheck、unit/component、E2E 與正式 build；全部通過才部署 Pages。
+`master` push 後，GitHub Actions 會重新執行 lint、typecheck、unit/component、E2E 與正式 build；全部通過才部署 Pages。Cloudflare workflow 由 GitHub Environment 控制，Staging 可由功能分支手動部署，Production 僅允許 `master`。
 
 ## 建立功能導覽影片
 
@@ -165,9 +173,9 @@ npm run demo:video:check
 
 外部網站的媒體嵌入方式見 [docs/MEDIA_EMBED.md](./docs/MEDIA_EMBED.md)。
 
-## 全端擴充方向
+## 營運模擬範圍
 
-Cloudflare build 已使用 `Api*Repository`、Worker API 與 D1 保存訂單、庫存、流水及異常資料；GitHub Pages 繼續使用 `Local*Repository` 作為獨立備援展示。此架構定位為免費公開試用環境，不承擔正式營運或 SLA；完整建立、部署及維護方式見 [Cloudflare 免費全端操作](./docs/CLOUDFLARE_FREE.md)。
+Cloudflare build 已使用 `Api*Repository`、Worker API 與 D1 保存 session、訂單、庫存、流水、異常及稽核資料；GitHub Pages 繼續使用 `Local*Repository` 作為獨立備援。此版本可模擬正式營運的身分、權限、環境隔離、資料一致性、部署與回復流程，但仍是免費公開沙盒，不承擔 SLA、真實個資、企業 SSO、設備整合或災難復原承諾。完整建立、部署及維護方式見 [Cloudflare 免費全端操作](./docs/CLOUDFLARE_FREE.md)。
 
 ## 授權
 

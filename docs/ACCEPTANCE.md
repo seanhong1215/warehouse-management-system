@@ -1,4 +1,4 @@
-# 第二版本機驗收清單
+# FlowOps 驗收清單
 
 ## 啟動
 
@@ -27,7 +27,7 @@ npm run preview
 
 本版功能導覽影片已依上述核心流程更新；後續若調整主要流程或操作介面，應重新執行驗收並同步更新影片。
 
-## Cloudflare 全端驗收
+## Cloudflare 全端與正式營運模擬驗收
 
 ```bash
 npm run db:migrate:local
@@ -35,8 +35,25 @@ npm run dev:cloudflare
 npm run test:e2e:cloudflare
 ```
 
-1. 前往 `http://127.0.0.1:8787/#/login`，確認頁面顯示匿名雲端試用環境。
-2. 完成入庫、建立訂單、狀態推進與異常處理後重新整理，確認資料仍由 D1 保留。
-3. 使用無痕視窗開啟同一網址，確認看到獨立的初始庫存與空訂單。
-4. 點擊「重置試用資料」，確認只重置目前瀏覽器 sandbox。
-5. 確認 `/api/health` 回傳 `flowops-worker`，且完整 9 項 Cloudflare E2E 通過。
+1. 前往 `http://127.0.0.1:8787/#/login`，確認頁面說明由 Worker 驗證登入與角色權限。
+2. 使用管理員帳號登入，確認側邊欄顯示「營運管理員／管理員」。
+3. 完成入庫、建立訂單、狀態推進與異常處理後重新整理，確認 session 與 D1 資料仍有效。
+4. 前往「系統狀態」，確認環境、部署版本、D1、伺服器時間、sandbox 到期時間及稽核筆數。
+5. 確認入庫、訂單、異常與重置操作會建立含 Request ID 的稽核紀錄。
+6. 使用主管唯讀帳號登入，確認沒有出貨作業、建立出貨單、建立入庫、盤點或調撥入口，且可檢視操作稽核。
+7. 對未登入 API 發送 `/api/inventory`，確認回傳 `401`；缺少 CSRF 或權限不足分別回傳 `403`。
+8. 使用舊庫存 `expectedVersion` 重送不同異動，確認回傳 `409`，且不新增庫存流水。
+9. 使用無痕視窗開啟同一網址，確認看到獨立的初始庫存、空訂單及獨立稽核。
+10. 點擊「重置試用資料」，確認只重置目前 sandbox，session 與重置稽核仍保留。
+11. 確認 `/api/health` 回傳 service、environment、version、serverTime 及 `x-request-id`。
+12. 確認完整 10 項 Cloudflare E2E 通過。
+
+## Staging 遠端驗收
+
+```powershell
+$env:CLOUDFLARE_BASE_URL='https://flowops-warehouse-staging.shawnhong1215.workers.dev'
+npm run test:e2e:cloudflare
+Remove-Item Env:\CLOUDFLARE_BASE_URL
+```
+
+全部通過後才可將相同 commit 合併至 `master`，再由 Production workflow 套用 migration 與部署。功能導覽影片只在 Production 功能經人工確認後更新。
