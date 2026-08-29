@@ -2,14 +2,14 @@
 
 # FlowOps Warehouse OS
 
-**物流／倉儲營運管理系統・React 前端作品**
+**物流／倉儲營運管理系統・React 前端實作**
 
 [![React](https://img.shields.io/badge/React-19-149eca?logo=react)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178c6?logo=typescript)](https://www.typescriptlang.org/)
 [![Playwright](https://img.shields.io/badge/E2E-Playwright-2ead33?logo=playwright)](https://playwright.dev/)
 [![GitHub Pages](https://img.shields.io/badge/Deploy-GitHub%20Pages-222?logo=github)](https://seanhong1215.github.io/warehouse-management-system/)
 
-[**開啟 Live Demo**](https://seanhong1215.github.io/warehouse-management-system/) · [**觀看 36 秒 MP4**](https://seanhong1215.github.io/warehouse-management-system/media/warehouse-demo.mp4) · [**測試策略**](#測試策略)
+[**線上系統**](https://seanhong1215.github.io/warehouse-management-system/) · [**36 秒功能導覽**](https://seanhong1215.github.io/warehouse-management-system/media/warehouse-demo.mp4) · [**測試策略**](#測試策略)
 
 <a href="https://seanhong1215.github.io/warehouse-management-system/">
   <img src="./public/media/warehouse-demo-poster.webp" alt="FlowOps 倉儲營運總覽" width="100%" />
@@ -19,22 +19,22 @@
 
 ## 專案定位
 
-FlowOps 是一個以面試展示為目的的倉儲營運中台。第一版聚焦前端工程完整度，將 Dashboard、資料視覺化、五步驟大型表單、動態商品明細、跨欄位驗證、草稿恢復與端對端測試整合成一條可操作的出貨流程。
+FlowOps 是一套物流與倉儲營運管理前端，整合營運指標、資料視覺化、五步驟出貨表單、動態商品明細、跨欄位驗證、草稿恢復及端對端測試，提供完整且可操作的出貨作業流程。
 
-目前資料由 fixtures 與 `localStorage` 提供，不會傳送或保存真實個資。資料存取已隔離於 repository interfaces，未來可替換為 Cloudflare Worker＋D1，而不需要重寫頁面。
+現行版本以 fixtures 與 `localStorage` 提供範例資料，不會將使用者輸入傳送至外部服務。資料存取由 repository interfaces 隔離，可在保留既有頁面與互動邏輯的情況下改接 Cloudflare Worker＋D1。
 
-### Demo 帳號
+### 試用帳號
 
-登入頁點擊「一鍵填入 Demo 帳號」即可進入：
+登入頁提供預填試用帳號功能，亦可使用下列資訊登入：
 
 ```text
 帳號：demo@flowops.tw
 密碼：FlowOps2026!
 ```
 
-> 這是 Front-end Demo Authentication，不代表已實作真正的伺服器驗證。
+> 試用登入由瀏覽器端模擬，未包含伺服器端身分驗證與權限控管，不適用於正式環境。
 
-## 面試展示重點
+## 核心功能
 
 - 六項營運 KPI 與六組 Recharts 圖表。
 - React Hook Form `useFieldArray` 動態新增／刪除多筆商品。
@@ -48,7 +48,7 @@ FlowOps 是一個以面試展示為目的的倉儲營運中台。第一版聚焦
 ## 使用者流程
 
 ```text
-Demo 登入
+試用帳號登入
    ↓
 營運 Dashboard
    ↓
@@ -59,7 +59,7 @@ Demo 登入
 Dashboard 指標同步更新
 ```
 
-建立出貨單時可使用規劃中的展示資料：
+建立出貨單時可使用下列範例資料：
 
 ```text
 商品 A × 10
@@ -87,11 +87,11 @@ TanStack Query + React Hook Form
        ↓
 Repository Interfaces
        ↓
-Local Repositories（目前）
+Local Repositories（預設實作）
        ↓
 fixtures + versioned localStorage
 
-未來：Local Repositories → API Repositories → Cloudflare Worker + D1
+擴充：Local Repositories → API Repositories → Cloudflare Worker + D1
 ```
 
 ## 本機啟動
@@ -119,7 +119,7 @@ npm run demo:video:check  # MP4 codec / duration / dimensions / size
 
 主要 E2E 覆蓋：
 
-- Demo 登入與 Dashboard 載入。
+- 試用帳號登入與 Dashboard 載入。
 - 建立 A × 10、B × 5、C × 20 三品項出貨單。
 - 庫存不足時阻止進入下一步。
 - reload 後恢復草稿。
@@ -128,7 +128,7 @@ npm run demo:video:check  # MP4 codec / duration / dimensions / size
 
 `master` push 後，GitHub Actions 會重新執行 lint、typecheck、unit/component、E2E 與正式 build；全部通過才部署 Pages。
 
-## 重建展示影片
+## 建立功能導覽影片
 
 ```bash
 npm run demo:video
@@ -140,14 +140,14 @@ npm run demo:video:check
 - `public/media/warehouse-demo.mp4`
 - `public/media/warehouse-demo-poster.webp`
 
-正式影片規格為 1440×810、H.264、yuv420p、30–60 秒、低於 10MB。固定展示腳本會完成登入、Dashboard、三品項動態表單、庫存驗證、建單與 KPI 更新。
+影片規格為 1440×810、H.264、yuv420p、30–60 秒且低於 10MB。自動化導覽腳本涵蓋登入、Dashboard、三品項動態表單、庫存驗證、建單與 KPI 更新。
 
-個人網站 Cover 嵌入方式見 [docs/PORTFOLIO_EMBED.md](./docs/PORTFOLIO_EMBED.md)。
+外部網站的媒體嵌入方式見 [docs/MEDIA_EMBED.md](./docs/MEDIA_EMBED.md)。
 
-## 後續全端升級
+## 全端擴充方向
 
-出現跨裝置保存、真正登入、多使用者、庫存交易或稽核需求時，將 `Local*Repository` 替換為 API implementations，並新增 Cloudflare Worker、D1 migration、server-side Zod validation 與 HttpOnly session。UI、form schema、query hooks 與 E2E 使用者流程可繼續沿用。
+若系統需要跨裝置資料同步、伺服器端身分驗證、多使用者協作、庫存交易一致性或稽核紀錄，可將 `Local*Repository` 替換為 API implementations，並加入 Cloudflare Worker、D1 migrations、server-side Zod validation 與 HttpOnly sessions。既有 UI、form schemas、query hooks 與 E2E 使用者流程可繼續沿用。
 
 ## 授權
 
-[MIT](./LICENSE)・僅使用虛構展示資料，請勿輸入真實個資。
+[MIT](./LICENSE)・系統採用虛構範例資料，請勿輸入真實個人資訊。
