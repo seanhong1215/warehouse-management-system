@@ -3,6 +3,10 @@
   "name": "flowops-warehouse-demo",
   "main": "worker/index.ts",
   "compatibility_date": "2026-05-01",
+  "vars": {
+    "APP_ENVIRONMENT": "production",
+    "APP_VERSION": "2026.08.29"
+  },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
@@ -22,5 +26,22 @@
   },
   "observability": {
     "enabled": false
+  },
+  "env": {
+    "staging": {
+      "name": "flowops-warehouse-staging",
+      "vars": {
+        "APP_ENVIRONMENT": "staging",
+        "APP_VERSION": "2026.08.29-rc"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "flowops-warehouse-staging",
+          "database_id": "8072f190-4e8f-4331-acdc-21bb0e7a3196",
+          "migrations_dir": "migrations"
+        }
+      ]
+    }
   }
 }
