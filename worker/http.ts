@@ -35,8 +35,8 @@ export function requiredInteger(value: unknown, message: string, minimum = 0) {
   return Number(value);
 }
 
-export function errorResponse(error: unknown) {
-  if (error instanceof HttpError) return json({ error: error.message }, error.status);
+export function errorResponse(error: unknown, requestId?: string) {
+  if (error instanceof HttpError) return json({ error: error.message, requestId }, error.status);
   console.error(error);
-  return json({ error: '伺服器暫時無法處理此要求' }, 500);
+  return json({ error: '伺服器暫時無法處理此要求', requestId }, 500);
 }

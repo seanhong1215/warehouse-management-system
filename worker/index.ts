@@ -20,7 +20,9 @@ import {
   updateException,
 } from './api';
 import { ensureSandbox, getSandbox, sandboxCookie } from './db';
+import { clearSessionCookie, getSession, login, logout, requireMutationProtection, requireRole, requireSession, sessionCookie } from './auth';
 import { errorResponse, HttpError, json, readJson } from './http';
+import { getSystemStatus, listAuditLogs, withSecurityHeaders, writeAudit } from './operations';
 import type { Env, RequestContext } from './types';
 import type { CreateExceptionInput, InventoryCheckInput, InventoryOperationInput, ReturnInput } from '../src/domain/types';
 
@@ -63,6 +65,7 @@ async function route(context: RequestContext) {
   }
   if (path === '/api/inventory/operations') {
     method(context.request, 'POST');
+    requireRole(context.session, ['admin', 'inventory']);
     return json(await operateInventory(context, await readJson<InventoryOperationInput>(context.request)));
   }
   const inventoryMatch = match(path, /^\/api\/inventory\/([^/]+)\/([^/]+)$/);
@@ -72,12 +75,16 @@ async function route(context: RequestContext) {
   }
   if (path === '/api/orders') {
     if (context.request.method === 'GET') return json(await listShipments(context.env.DB, context.sandboxId));
-    if (context.request.method === 'POST') return json(await createShipment(context, await readJson<unknown>(context.request)), 201);
+    if (context.request.method === 'POST') {
+      requireRole(context.session, ['admin', 'orders']);
+      return json(await createShipment(context, await readJson<unknown>(context.request)), 201);
+    }
     throw new HttpError(405, '此 API 不支援目前的 HTTP 方法');
   }
   const orderAction = match(path, /^\/api\/orders\/([^/]+)\/(advance|cancel|return)$/);
   if (orderAction) {
     method(context.request, 'POST');
+    requireRole(context.session, ['admin', 'orders', 'inventory']);
     const [id = '', action = ''] = orderAction;
     if (action === 'advance') return json(await advanceShipment(context, id));
     if (action === 'cancel') return json(await cancelShipment(context, id));
@@ -92,7 +99,10 @@ async function route(context: RequestContext) {
   }
   if (path === '/api/exceptions') {
     if (context.request.method === 'GET') return json(await listExceptions(context.env.DB, context.sandboxId));
-    if (context.request.method === 'POST') return json(await createException(context, await readJson<CreateExceptionInput>(context.request)), 201);
+    if (context.request.method === 'POST') {
+      requireRole(context.session, ['admin', 'orders']);
+      return json(await createException(context, await readJson<CreateExceptionInput>(context.request)), 201);
+    }
     throw new HttpError(405, '此 API 不支援目前的 HTTP 方法');
   }
   const exceptionMatch = match(path, /^\/api\/exceptions\/([^/]+)$/);
@@ -104,13 +114,24 @@ async function route(context: RequestContext) {
       return json(item);
     }
     if (context.request.method === 'PATCH') {
+      requireRole(context.session, ['admin', 'orders']);
       return json(await updateException(context, id, await readJson(context.request)));
     }
     throw new HttpError(405, '此 API 不支援目前的 HTTP 方法');
   }
   if (path === '/api/reset') {
     method(context.request, 'POST');
+    requireRole(context.session, ['admin']);
     return json(await resetDemo(context));
+  }
+  if (path === '/api/system/status') {
+    method(context.request, 'GET');
+    return json(await getSystemStatus(context));
+  }
+  if (path === '/api/audit') {
+    method(context.request, 'GET');
+    requireRole(context.session, ['admin', 'viewer']);
+    return json(await listAuditLogs(context, Number(url.searchParams.get('limit') ?? 50)));
   }
   throw new HttpError(404, '找不到 API 路由');
 }
@@ -120,16 +141,17 @@ async function withIdempotency(context: RequestContext, handler: () => Promise<R
   const key = context.request.headers.get('idempotency-key');
   if (!key) return handler();
   if (!/^[a-zA-Z0-9_-]{8,80}$/.test(key)) throw new HttpError(400, 'Idempotency-Key 格式不正確');
+  const scopedKey = `${context.session.userId}:${key}`;
   const cached = await context.env.DB.prepare(`
     SELECT response_json FROM idempotency_keys WHERE sandbox_id = ? AND key = ?
-  `).bind(context.sandboxId, key).first<{ response_json: string }>();
+  `).bind(context.sandboxId, scopedKey).first<{ response_json: string }>();
   if (cached) return new Response(cached.response_json, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-idempotent-replay': 'true' } });
   const response = await handler();
   if (response.ok) {
     const responseJson = await response.clone().text();
     await context.env.DB.prepare(`
       INSERT OR IGNORE INTO idempotency_keys (sandbox_id, key, response_json, created_at) VALUES (?, ?, ?, ?)
-    `).bind(context.sandboxId, key, responseJson, new Date().toISOString()).run();
+    `).bind(context.sandboxId, scopedKey, responseJson, new Date().toISOString()).run();
   }
   return response;
 }
@@ -137,27 +159,65 @@ async function withIdempotency(context: RequestContext, handler: () => Promise<R
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
-    if (url.pathname === '/api/health') return json({ ok: true, service: 'flowops-worker' });
-    if (request.method === 'OPTIONS') return new Response(null, { status: 204 });
+    const requestId = request.headers.get('x-request-id')?.slice(0, 80) || crypto.randomUUID();
+    if (!url.pathname.startsWith('/api/')) return withSecurityHeaders(await env.ASSETS.fetch(request), requestId);
+    if (url.pathname === '/api/health') return withSecurityHeaders(json({ ok: true, service: 'flowops-worker', environment: env.APP_ENVIRONMENT ?? 'development', version: env.APP_VERSION ?? 'local', serverTime: new Date().toISOString() }), requestId);
+    if (request.method === 'OPTIONS') return withSecurityHeaders(new Response(null, { status: 204 }), requestId);
 
     const sandbox = getSandbox(request);
     try {
       await ensureSandbox(env.DB, sandbox.id);
-      const context = { env, request, sandboxId: sandbox.id };
+      if (url.pathname === '/api/auth/login') {
+        method(request, 'POST');
+        const result = await login(env.DB, sandbox.id, request, await readJson<{ email?: string; password?: string }>(request));
+        const response = json(result.session);
+        const headers = new Headers(response.headers);
+        headers.append('set-cookie', sessionCookie(result.token, request));
+        if (sandbox.isNew) headers.append('set-cookie', sandboxCookie(sandbox.id, request));
+        return withSecurityHeaders(new Response(response.body, { status: response.status, headers }), requestId);
+      }
+
+      const session = await getSession(env.DB, request);
+      requireSession(session);
+      if (url.pathname === '/api/auth/session') {
+        method(request, 'GET');
+        return withSecurityHeaders(json(session), requestId);
+      }
+      if (url.pathname === '/api/auth/logout') {
+        method(request, 'POST');
+        requireMutationProtection(request, session);
+        await logout(env.DB, request);
+        const response = json({ ok: true });
+        const headers = new Headers(response.headers);
+        headers.append('set-cookie', clearSessionCookie(request));
+        return withSecurityHeaders(new Response(response.body, { status: response.status, headers }), requestId);
+      }
+      if (['POST', 'PATCH', 'DELETE'].includes(request.method)) requireMutationProtection(request, session);
+
+      const context: RequestContext = { env, request, sandboxId: sandbox.id, requestId, session };
+      let auditBody: unknown;
+      if (request.headers.get('content-type')?.includes('application/json')) {
+        try { auditBody = await request.clone().json(); } catch { auditBody = undefined; }
+      }
       const response = await withIdempotency(context, () => route(context));
+      await writeAudit(context, response, auditBody);
       const headers = new Headers(response.headers);
       if (sandbox.isNew) headers.append('set-cookie', sandboxCookie(sandbox.id, request));
-      return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+      return withSecurityHeaders(new Response(response.body, { status: response.status, statusText: response.statusText, headers }), requestId);
     } catch (error) {
-      const response = errorResponse(error);
+      const response = errorResponse(error, requestId);
       const headers = new Headers(response.headers);
       if (sandbox.isNew) headers.append('set-cookie', sandboxCookie(sandbox.id, request));
-      return new Response(response.body, { status: response.status, headers });
+      return withSecurityHeaders(new Response(response.body, { status: response.status, headers }), requestId);
     }
   },
 
   async scheduled(_controller: ScheduledController, env: Env) {
-    await env.DB.prepare('DELETE FROM sandboxes WHERE expires_at < ?').bind(new Date().toISOString()).run();
+    const current = new Date().toISOString();
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM sandboxes WHERE expires_at < ?').bind(current),
+      env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(current),
+      env.DB.prepare('DELETE FROM rate_limits WHERE expires_at < ?').bind(current),
+    ]);
   },
 } satisfies ExportedHandler<Env>;

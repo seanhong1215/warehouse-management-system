@@ -49,7 +49,7 @@ interface ExceptionRow {
   updated_at: string;
 }
 
-function getCookie(request: Request, name: string) {
+export function getCookie(request: Request, name: string) {
   const cookies = request.headers.get('cookie') ?? '';
   for (const value of cookies.split(';')) {
     const [key, ...parts] = value.trim().split('=');
@@ -86,8 +86,17 @@ export async function ensureSandbox(db: D1Database, sandboxId: string) {
 }
 
 export async function resetSandbox(db: D1Database, sandboxId: string) {
-  await db.prepare('DELETE FROM sandboxes WHERE id = ?').bind(sandboxId).run();
-  await ensureSandbox(db, sandboxId);
+  await db.batch([
+    db.prepare('DELETE FROM orders WHERE sandbox_id = ?').bind(sandboxId),
+    db.prepare('DELETE FROM stock_movements WHERE sandbox_id = ?').bind(sandboxId),
+    db.prepare('DELETE FROM inventory WHERE sandbox_id = ?').bind(sandboxId),
+    db.prepare('DELETE FROM idempotency_keys WHERE sandbox_id = ?').bind(sandboxId),
+    ...initialInventory.map((record) => db.prepare(`
+      INSERT INTO inventory
+        (sandbox_id, warehouse_id, product_id, location_id, on_hand, reserved, reorder_point)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).bind(sandboxId, record.warehouseId, record.productId, record.locationId, record.onHand, record.reserved, record.reorderPoint)),
+  ]);
 }
 
 export async function getShipment(db: D1Database, sandboxId: string, id: string): Promise<Shipment | undefined> {
