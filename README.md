@@ -19,7 +19,7 @@
 
 ## 專案定位
 
-FlowOps 是一套物流與倉儲營運管理前端，整合營運指標、資料視覺化、五步驟出貨表單、動態商品明細、跨欄位驗證、草稿恢復及端對端測試，提供完整且可操作的出貨作業流程。
+FlowOps 是一套物流與倉儲營運管理前端，整合入庫、庫存、訂單配置、揀貨出貨、配送、退貨、異常追蹤與營運指標，提供可完整操作且資料互相連動的倉儲流程。
 
 現行版本以 fixtures 與 `localStorage` 提供範例資料，不會將使用者輸入傳送至外部服務。資料存取由 repository interfaces 隔離，可在保留既有頁面與互動邏輯的情況下改接 Cloudflare Worker＋D1。
 
@@ -41,23 +41,29 @@ FlowOps 是一套物流與倉儲營運管理前端，整合營運指標、資料
 - Zod schema 驗證必填、數量、重複商品、手機、地址與庫存規則。
 - 客戶、聯絡人、預設地址、倉庫及物流欄位連動。
 - 草稿自動保存，重新整理後恢復目前步驟與內容。
-- 建單完成後產生單號並同步更新 Dashboard。
+- 帳面量、保留量、可用量與不可變更的庫存流水。
+- 入庫、庫間調撥、盤點及退貨處置。
+- 訂單待補貨、待揀貨、揀貨中、待出貨、配送中及完成狀態。
+- 缺貨自動建立異常，補貨後重新配置並結案。
+- 訂單取消釋放保留量；良品退貨回補庫存。
+- 各項作業同步更新 Dashboard。
 - 360px、768px、1440px 響應式後台 UI。
 - Vitest、React Testing Library、Playwright E2E 與 GitHub Actions 品質閘門。
 
 ## 使用者流程
 
 ```text
-試用帳號登入
-   ↓
-營運 Dashboard
-   ↓
-客戶資訊 → 商品明細 → 倉儲揀貨 → 物流收件 → 確認送出
-   ↓
-產生出貨單號
-   ↓
-Dashboard 指標同步更新
+入庫：入庫過帳 → 可用庫存 → 庫存流水 → Dashboard
+
+出貨：客戶 → 出貨訂單 → 配置／保留 → 揀貨
+     → 待出貨 → 配送 → 完成 → Dashboard
+
+缺貨：待補貨 → 缺貨異常 → 入庫補貨 → 自動配置 → 待揀貨
+
+售後：出貨前取消／完成後退貨 → 庫存與流水同步更新
 ```
+
+完整狀態與例外流程見 [使用者流程](./docs/USER_FLOWS.md)，功能驗收步驟見 [本機驗收清單](./docs/ACCEPTANCE.md)。
 
 建立出貨單時可使用下列範例資料：
 
@@ -121,9 +127,10 @@ npm run demo:video:check  # MP4 codec / duration / dimensions / size
 
 - 試用帳號登入與 Dashboard 載入。
 - 建立 A × 10、B × 5、C × 20 三品項出貨單。
-- 庫存不足時阻止進入下一步。
+- 入庫過帳後更新可用庫存與流水。
+- 建單後保留庫存，完成揀貨、出貨與配送。
+- 缺貨訂單建立異常，補貨後自動配置並結案。
 - reload 後恢復草稿。
-- 建單成功並更新 Dashboard KPI。
 - 360px mobile navigation smoke test。
 
 `master` push 後，GitHub Actions 會重新執行 lint、typecheck、unit/component、E2E 與正式 build；全部通過才部署 Pages。
@@ -140,13 +147,13 @@ npm run demo:video:check
 - `public/media/warehouse-demo.mp4`
 - `public/media/warehouse-demo-poster.webp`
 
-影片規格為 1440×810、H.264、yuv420p、30–60 秒且低於 10MB。自動化導覽腳本涵蓋登入、Dashboard、三品項動態表單、庫存驗證、建單與 KPI 更新。
+影片規格為 1440×810、H.264、yuv420p、30–60 秒且低於 10MB。現有影片保留第一版流程；第二版影片會在功能驗收完成後更新。
 
 外部網站的媒體嵌入方式見 [docs/MEDIA_EMBED.md](./docs/MEDIA_EMBED.md)。
 
 ## 全端擴充方向
 
-若系統需要跨裝置資料同步、伺服器端身分驗證、多使用者協作、庫存交易一致性或稽核紀錄，可將 `Local*Repository` 替換為 API implementations，並加入 Cloudflare Worker、D1 migrations、server-side Zod validation 與 HttpOnly sessions。既有 UI、form schemas、query hooks 與 E2E 使用者流程可繼續沿用。
+後續可將 `Local*Repository` 替換為 Cloudflare Worker API implementations，並以 D1 保存訂單、庫存、流水及異常資料。此升級定位為免費公開展示環境，不承擔正式營運或 SLA；詳細方案見 [Cloudflare 免費全端評估](./docs/CLOUDFLARE_FREE.md)。
 
 ## 授權
 
