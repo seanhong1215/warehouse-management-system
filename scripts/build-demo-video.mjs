@@ -5,7 +5,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
-const baseURL = process.env.DEMO_BASE_URL ?? 'http://127.0.0.1:4173';
+const baseURL = process.env.DEMO_BASE_URL ?? 'http://127.0.0.1:8787';
 const outputDir = join(process.cwd(), 'public', 'media');
 const outputVideo = join(outputDir, 'warehouse-demo.mp4');
 const outputPoster = join(outputDir, 'warehouse-demo-poster.webp');
@@ -15,7 +15,7 @@ let browser;
 let context;
 
 async function waitForServer() {
-  for (let attempt = 0; attempt < 40; attempt += 1) {
+  for (let attempt = 0; attempt < 180; attempt += 1) {
     try { const response = await fetch(baseURL); if (response.ok) return; } catch { /* keep waiting */ }
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
@@ -25,7 +25,7 @@ async function waitForServer() {
 async function ensureServer() {
   try { const response = await fetch(baseURL); if (response.ok) return; } catch { /* start below */ }
   const command = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-  server = spawn(command, ['run', 'dev', '--', '--host', '127.0.0.1', '--port', '4173'], {
+  server = spawn(command, ['run', 'dev:cloudflare'], {
     stdio: 'ignore',
     detached: false,
     shell: process.platform === 'win32',
@@ -33,7 +33,7 @@ async function ensureServer() {
   await waitForServer();
 }
 
-async function pause(page, milliseconds = 700) { await page.waitForTimeout(milliseconds); }
+async function pause(page, milliseconds = 450) { await page.waitForTimeout(milliseconds); }
 async function chapter(page, title, description) {
   await page.evaluate(({ title, description }) => {
     document.querySelector('[data-video-chapter]')?.remove();
@@ -45,7 +45,7 @@ async function chapter(page, title, description) {
     element.querySelector('span').style.color = '#9fb4c8';
     document.body.appendChild(element);
   }, { title, description });
-  await pause(page, 1600);
+  await pause(page, 1100);
   await page.evaluate(() => document.querySelector('[data-video-chapter]')?.remove());
 }
 
@@ -72,51 +72,57 @@ try {
   browser = await chromium.launch({ headless: true });
   context = await browser.newContext({ viewport: { width: 1440, height: 810 }, deviceScaleFactor: 1, locale: 'zh-TW', recordVideo: { dir: workDir, size: { width: 1440, height: 810 } } });
   const page = await context.newPage();
-  await page.goto(`${baseURL}/#/login`); await pause(page, 800);
-  await chapter(page, 'FlowOps 倉儲營運系統', '整合庫存、訂單、履約與異常追蹤');
+  await page.goto(`${baseURL}/#/login`); await pause(page, 500);
+  await chapter(page, 'FlowOps Warehouse OS', '整合 WMS、簡化 WES 與倉儲履約流程');
   await page.getByRole('button', { name: '填入試用帳號' }).click(); await pause(page, 400);
   await page.getByRole('button', { name: '登入工作區' }).click();
-  await page.getByRole('heading', { name: '倉儲營運總覽' }).waitFor(); await pause(page, 700);
+  await page.getByRole('heading', { name: '倉儲營運總覽' }).waitFor(); await pause(page, 500);
   await page.screenshot({ path: join(workDir, 'poster.png') });
-  await chapter(page, '營運總覽', '彙整庫存健康度、訂單狀態與配送績效');
+  await chapter(page, '營運總覽', '庫存、訂單、配送與異常指標即時彙整');
 
-  await page.getByRole('link', { name: '庫存管理' }).click(); await pause(page, 650);
-  await chapter(page, '庫存管理', '依倉庫追蹤帳面量、保留量、可用量與補貨狀態');
+  await page.getByRole('link', { name: '自動化作業' }).click(); await pause(page);
+  await chapter(page, '自動化收貨與上架', '收貨建立 LPN，並由 WES 任務驅動 AGV 搬運');
+  await page.getByRole('button', { name: '建立收貨任務' }).click(); await pause(page, 250);
+  await choose(page, '商品 / SKU', 'SKU-A1024・商品 A｜輕量收納箱');
+  await choose(page, '目標儲位', 'WH-N01-A-01・可用 120');
+  await page.getByLabel('收貨數量').fill('5');
+  await page.getByRole('button', { name: '確認收貨並建立任務' }).click();
+  await page.getByTestId('task-queued').waitFor();
+  await chapter(page, 'LPN 與任務佇列', '貨物先停留收貨月台，完成上架後才寫入庫存');
+  await page.getByRole('button', { name: '指派 AGV' }).click(); await page.getByTestId('task-assigned').waitFor();
+  await page.getByRole('button', { name: '開始搬運' }).click(); await page.getByTestId('task-in_progress').waitFor();
+  await page.getByRole('button', { name: '完成上架' }).click(); await page.getByTestId('task-completed').waitFor();
+  await chapter(page, 'AGV 任務完成', '儲位容量、LPN、庫存流水與 Dashboard 同步更新');
+
+  await page.getByRole('link', { name: '庫存管理' }).click(); await pause(page);
+  await chapter(page, '庫存與流水', '追蹤帳面量、保留量、可用量及每筆自動上架紀錄');
   const inventoryRow = page.getByRole('row').filter({ hasText: 'SKU-A1024' }).first();
-  await inventoryRow.getByRole('link', { name: '查看流水' }).click(); await pause(page, 650);
-  await chapter(page, '庫存異動流水', '每筆入庫、出庫、調撥與盤點皆保留追溯紀錄');
-  await page.getByRole('link', { name: '返回庫存管理' }).click(); await pause(page, 500);
-  await page.getByRole('button', { name: '建立入庫' }).click(); await pause(page, 350);
-  await choose(page, '商品', 'SKU-A1024・商品 A｜輕量收納箱');
-  await choose(page, '來源／作業倉庫', '北區物流中心');
-  await page.getByLabel('數量').fill('5');
-  await page.getByLabel('異動原因').fill('供應商到貨'); await pause(page, 350);
-  await page.getByRole('button', { name: '確認過帳' }).click(); await pause(page, 650);
-  await chapter(page, '即時過帳', '入庫完成後同步更新庫存、訂單配置與營運指標');
+  await inventoryRow.getByRole('link', { name: '查看流水' }).click(); await pause(page);
+  await chapter(page, '可追溯庫存', '任務編號、異動原因與結存數量完整保留');
 
-  await page.getByRole('link', { name: '建立出貨單' }).click(); await pause(page, 650);
-  await chapter(page, '大型動態表單', '五步驟建立訂單，草稿保存並於送出前檢查庫存');
+  await page.getByRole('link', { name: '建立出貨單' }).click(); await pause(page);
+  await chapter(page, '大型動態表單', '五步驟處理客戶、商品、倉儲、物流與確認資訊');
   await choose(page, '客戶', 'C-24018・森野生活選物');
   await choose(page, '聯絡人', '林佳穎・0912-345-678');
-  await page.getByRole('button', { name: '儲存並繼續' }).click(); await pause(page, 450);
+  await page.getByRole('button', { name: '儲存並繼續' }).click(); await pause(page, 250);
   await choose(page, '商品 / SKU', 'SKU-A1024・商品 A｜輕量收納箱');
-  await page.getByLabel('數量').fill('24'); await pause(page, 350);
-  await page.getByRole('button', { name: '儲存並繼續' }).click(); await pause(page, 450);
+  await page.getByLabel('數量').fill('24');
+  await page.getByRole('button', { name: '儲存並繼續' }).click(); await pause(page, 250);
   await choose(page, '出貨倉庫', 'WH-N01・北區物流中心');
-  await page.getByRole('button', { name: '儲存並繼續' }).click(); await pause(page, 450);
-  await page.getByRole('button', { name: '儲存並繼續' }).click(); await pause(page, 450);
-  await chapter(page, '訂單確認', '集中確認客戶、商品、倉庫、物流與收件資訊');
+  await page.getByRole('button', { name: '儲存並繼續' }).click(); await pause(page, 250);
+  await page.getByRole('button', { name: '儲存並繼續' }).click(); await pause(page, 250);
+  await chapter(page, '訂單確認', '送出前集中檢查商品、庫存、倉庫與配送資訊');
   await page.getByRole('button', { name: '確認建立出貨單' }).click();
   await page.getByRole('heading', { name: '出貨訂單建立完成' }).waitFor();
-  await chapter(page, '庫存配置規則', '庫存不足時自動轉為待補貨，並建立關聯異常案件');
-  await page.getByRole('link', { name: '查看訂單詳情' }).click(); await pause(page, 650);
-  await chapter(page, '訂單中心', '由作業時間軸掌握配置、揀貨、出貨、配送與完成狀態');
-  await page.getByRole('link', { name: '異常追蹤' }).click(); await pause(page, 650);
-  await chapter(page, '異常追蹤', '集中管理缺貨、配送與退貨案件及其處理狀態');
-  await page.getByRole('link', { name: '處理案件' }).click(); await pause(page, 600);
-  await chapter(page, '案件處理', '異常與訂單雙向關聯，保留負責人與處理結果');
-  await page.getByRole('link', { name: '營運總覽' }).click(); await pause(page, 1200);
-  await chapter(page, '資料閉環', '作業資料回寫 Dashboard，形成可追蹤的營運流程');
+  await chapter(page, '庫存配置與異常', '庫存不足時轉為待補貨，並自動建立關聯案件');
+  await page.getByRole('link', { name: '查看訂單詳情' }).click(); await pause(page);
+  await chapter(page, '訂單履約中心', '依序追蹤配置、揀貨、出貨、配送與完成狀態');
+  await page.getByRole('link', { name: '異常追蹤' }).click(); await pause(page);
+  await chapter(page, '異常追蹤', '缺貨、配送與退貨案件均保留負責人及處理結果');
+  await page.getByRole('link', { name: '系統狀態' }).click(); await pause(page);
+  await chapter(page, '全端營運控制', 'Worker、D1、角色權限、稽核與 Request ID 共同守護作業');
+  await page.getByRole('link', { name: '營運總覽' }).click(); await pause(page, 650);
+  await chapter(page, '完整資料閉環', '收貨、庫存、訂單、履約與異常回寫同一營運視圖');
   await context.close(); context = undefined;
   await browser.close(); browser = undefined;
 
