@@ -10,6 +10,7 @@ import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
 import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import SettingsSuggestRoundedIcon from '@mui/icons-material/SettingsSuggestRounded';
+import PrecisionManufacturingRoundedIcon from '@mui/icons-material/PrecisionManufacturingRounded';
 import { useDemoAuth } from '../auth/DemoAuthContext';
 import { dataMode } from '../data/repositoryProvider';
 
@@ -18,6 +19,7 @@ const items = [
   { label: '營運總覽', path: '/dashboard', icon: <DashboardRoundedIcon /> },
   { label: '出貨作業', path: '/shipments/new', icon: <LocalShippingRoundedIcon />, writeRole: 'orders' as const },
   { label: '庫存管理', path: '/inventory', icon: <Inventory2RoundedIcon /> },
+  { label: '自動化作業', path: '/automation', icon: <PrecisionManufacturingRoundedIcon /> },
   { label: '訂單中心', path: '/orders', icon: <AssignmentRoundedIcon /> },
   { label: '異常追蹤', path: '/exceptions', icon: <ErrorOutlineRoundedIcon /> },
   { label: '系統狀態', path: '/system', icon: <SettingsSuggestRoundedIcon /> },

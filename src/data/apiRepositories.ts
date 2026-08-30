@@ -15,8 +15,10 @@ import type {
   Customer,
   AuditLog,
   SystemStatus,
+  AutomationOverview,
+  CreateReceiptInput,
 } from '../domain/types';
-import type { CatalogRepository, DashboardRepository, ExceptionRepository, InventoryRepository, ShipmentRepository, SystemRepository } from './repositories';
+import type { AutomationRepository, CatalogRepository, DashboardRepository, ExceptionRepository, InventoryRepository, ShipmentRepository, SystemRepository } from './repositories';
 import { mutationSecurityHeaders } from '../auth/sessionClient';
 
 interface ApiErrorBody { error?: string }
@@ -101,6 +103,14 @@ export class ApiSystemRepository implements SystemRepository {
   getAuditLogs(limit = 50) { return request<AuditLog[]>(`/api/audit?limit=${limit}`); }
 }
 
+export class ApiAutomationRepository implements AutomationRepository {
+  getOverview() { return request<AutomationOverview>('/api/automation/overview'); }
+  createReceipt(input: CreateReceiptInput) { return post<AutomationOverview>('/api/automation/receipts', input); }
+  advanceTask(id: string) { return post<AutomationOverview>(`/api/automation/tasks/${encodeURIComponent(id)}/advance`); }
+  failTask(id: string) { return post<AutomationOverview>(`/api/automation/tasks/${encodeURIComponent(id)}/fail`); }
+  recoverEquipment(id: string) { return post<AutomationOverview>(`/api/automation/equipment/${encodeURIComponent(id)}/recover`); }
+}
+
 export const apiRepositories = {
   dashboard: new ApiDashboardRepository(),
   catalog: new ApiCatalogRepository(),
@@ -108,4 +118,5 @@ export const apiRepositories = {
   shipments: new ApiShipmentRepository(),
   exceptions: new ApiExceptionRepository(),
   system: new ApiSystemRepository(),
+  automation: new ApiAutomationRepository(),
 };

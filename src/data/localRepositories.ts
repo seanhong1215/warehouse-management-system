@@ -1,6 +1,6 @@
 import { customers, dashboardFixture, inventory, products, warehouses } from './fixtures';
-import type { CatalogRepository, DashboardRepository, ExceptionRepository, InventoryRepository, ShipmentRepository, SystemRepository } from './repositories';
-import type { CreateExceptionInput, CreateShipmentInput, DashboardSummary, InventoryCheckInput, InventoryOperationInput, InventoryRecord, OperationException, ReturnInput, Shipment, ShipmentStatus, StockMovement, SystemStatus } from '../domain/types';
+import type { AutomationRepository, CatalogRepository, DashboardRepository, ExceptionRepository, InventoryRepository, ShipmentRepository, SystemRepository } from './repositories';
+import type { AutomationOverview, CreateExceptionInput, CreateReceiptInput, CreateShipmentInput, DashboardSummary, InventoryCheckInput, InventoryOperationInput, InventoryRecord, OperationException, ReturnInput, Shipment, ShipmentStatus, StockMovement, SystemStatus } from '../domain/types';
 
 export const STORAGE_KEYS = { session: 'flowops.demo.session', draft: 'flowops.shipment.draft.v1', shipments: 'flowops.shipments.v1', operations: 'flowops.operations.v2' } as const;
 
@@ -10,11 +10,24 @@ interface OperationalState {
   shipments: Shipment[];
   movements: StockMovement[];
   exceptions: OperationException[];
+  automation: AutomationOverview;
 }
 
 const timestamp = () => new Date().toISOString();
 const delay = async <T,>(value: T, milliseconds = 80): Promise<T> => new Promise((resolve) => window.setTimeout(() => resolve(structuredClone(value)), milliseconds));
-const initialState = (): OperationalState => ({ schemaVersion: 2, inventory: structuredClone(inventory), shipments: [], movements: [], exceptions: [] });
+const initialAutomation = (): AutomationOverview => ({
+  locations: warehouses.flatMap((warehouse) => [
+    { id: `loc:${warehouse.id}:dock`, warehouseId: warehouse.id, code: `${warehouse.code}-DOCK-IN`, zone: '收貨月台', type: 'dock', capacity: 9999, occupied: 0, status: 'available' },
+    { id: `loc:${warehouse.id}:a-01`, warehouseId: warehouse.id, code: `${warehouse.code}-A-01`, zone: 'A 區', type: 'rack', capacity: 120, occupied: 0, status: 'available' },
+    { id: `loc:${warehouse.id}:a-02`, warehouseId: warehouse.id, code: `${warehouse.code}-A-02`, zone: 'A 區', type: 'rack', capacity: 120, occupied: 0, status: 'available' },
+  ]),
+  handlingUnits: [], tasks: [],
+  equipment: [
+    { id: 'eq:agv-01', code: 'AGV-01', name: '自動搬運車 01', type: 'agv', status: 'idle', battery: 92, updatedAt: timestamp() },
+    { id: 'eq:agv-02', code: 'AGV-02', name: '自動搬運車 02', type: 'agv', status: 'idle', battery: 78, updatedAt: timestamp() },
+  ],
+});
+const initialState = (): OperationalState => ({ schemaVersion: 2, inventory: structuredClone(inventory), shipments: [], movements: [], exceptions: [], automation: initialAutomation() });
 
 function writeState(state: OperationalState) { localStorage.setItem(STORAGE_KEYS.operations, JSON.stringify(state)); }
 
@@ -44,7 +57,10 @@ function readState(): OperationalState {
     const raw = localStorage.getItem(STORAGE_KEYS.operations);
     if (raw) {
       const parsed = JSON.parse(raw) as OperationalState;
-      if (parsed.schemaVersion === 2 && Array.isArray(parsed.inventory)) return parsed;
+      if (parsed.schemaVersion === 2 && Array.isArray(parsed.inventory)) {
+        parsed.automation ??= initialAutomation();
+        return parsed;
+      }
     }
   } catch { localStorage.removeItem(STORAGE_KEYS.operations); }
   const state = migrateLegacy(initialState());
@@ -247,4 +263,60 @@ export class LocalSystemRepository implements SystemRepository {
   getAuditLogs() { return delay([]); }
 }
 
-export const repositories = { dashboard: new LocalDashboardRepository(), catalog: new LocalCatalogRepository(), inventory: new LocalInventoryRepository(), shipments: new LocalShipmentRepository(), exceptions: new LocalExceptionRepository(), system: new LocalSystemRepository() };
+export class LocalAutomationRepository implements AutomationRepository {
+  getOverview() { return delay(readState().automation); }
+  async createReceipt(input: CreateReceiptInput) {
+    const state = readState();
+    const target = state.automation.locations.find((item) => item.id === input.targetLocationId && item.warehouseId === input.warehouseId && item.type === 'rack');
+    const source = state.automation.locations.find((item) => item.warehouseId === input.warehouseId && item.type === 'dock');
+    if (!target || !source) throw new Error('目標儲位與倉庫不符');
+    if (!Number.isInteger(input.quantity) || input.quantity < 1) throw new Error('收貨數量必須為正整數');
+    if (target.occupied + input.quantity > target.capacity) throw new Error('目標儲位容量不足');
+    const now = timestamp(); const sequence = String(state.automation.tasks.length + 1).padStart(4, '0'); const date = now.slice(0, 10).replaceAll('-', '');
+    const handlingUnitId = crypto.randomUUID();
+    state.automation.handlingUnits.unshift({ id: handlingUnitId, lpn: `LPN-${date}-${sequence}`, productId: input.productId, quantity: input.quantity, locationId: source.id, status: 'received', createdAt: now });
+    state.automation.tasks.unshift({ id: crypto.randomUUID(), taskNo: `PUT-${date}-${sequence}`, type: 'putaway', status: 'queued', priority: input.priority, sourceLocationId: source.id, targetLocationId: target.id, handlingUnitId, createdAt: now, updatedAt: now });
+    writeState(state); return delay(state.automation);
+  }
+  async advanceTask(id: string) {
+    const state = readState(); const task = state.automation.tasks.find((item) => item.id === id); const now = timestamp();
+    if (!task) throw new Error('倉儲任務不存在');
+    if (task.status === 'queued') {
+      const equipment = state.automation.equipment.filter((item) => item.status === 'idle').sort((a, b) => b.battery - a.battery)[0];
+      if (!equipment) throw new Error('目前沒有可用的 AGV');
+      task.status = 'assigned'; task.equipmentId = equipment.id; task.updatedAt = now; equipment.status = 'busy'; equipment.currentTaskId = task.id; equipment.updatedAt = now;
+    } else if (task.status === 'assigned') { task.status = 'in_progress'; task.updatedAt = now; }
+    else if (task.status === 'in_progress') {
+      const handlingUnit = state.automation.handlingUnits.find((item) => item.id === task.handlingUnitId);
+      const target = state.automation.locations.find((item) => item.id === task.targetLocationId);
+      const equipment = state.automation.equipment.find((item) => item.id === task.equipmentId);
+      if (!handlingUnit || !target || !equipment) throw new Error('任務關聯資料不完整');
+      if (target.occupied + handlingUnit.quantity > target.capacity) throw new Error('目標儲位容量不足');
+      const record = state.inventory.find((item) => item.warehouseId === target.warehouseId && item.productId === handlingUnit.productId);
+      if (!record) throw new Error('庫存資料不存在');
+      handlingUnit.locationId = target.id; handlingUnit.status = 'stored'; target.occupied += handlingUnit.quantity;
+      record.onHand += handlingUnit.quantity; record.version += 1;
+      addMovement(state, { type: 'inbound', productId: record.productId, warehouseId: record.warehouseId, locationId: target.code, quantity: handlingUnit.quantity, balanceAfter: record.onHand, referenceNo: task.taskNo, reason: '自動上架完成' });
+      task.status = 'completed'; task.updatedAt = now; equipment.status = 'idle'; delete equipment.currentTaskId; equipment.battery = Math.max(0, equipment.battery - 5); equipment.updatedAt = now;
+      reallocateWaiting(state);
+    } else throw new Error(task.status === 'blocked' ? '請先復原故障設備' : '任務已完成');
+    writeState(state); return delay(state.automation);
+  }
+  async failTask(id: string) {
+    const state = readState(); const task = state.automation.tasks.find((item) => item.id === id);
+    const equipment = state.automation.equipment.find((item) => item.id === task?.equipmentId);
+    if (!task || !equipment || !['assigned', 'in_progress'].includes(task.status)) throw new Error('此任務目前無法模擬設備故障');
+    const now = timestamp(); task.status = 'blocked'; task.updatedAt = now; equipment.status = 'fault'; equipment.updatedAt = now;
+    writeState(state); return delay(state.automation);
+  }
+  async recoverEquipment(id: string) {
+    const state = readState(); const equipment = state.automation.equipment.find((item) => item.id === id);
+    if (!equipment || equipment.status !== 'fault') throw new Error('設備目前不是故障狀態');
+    const task = state.automation.tasks.find((item) => item.id === equipment.currentTaskId); const now = timestamp();
+    equipment.status = 'idle'; equipment.updatedAt = now; delete equipment.currentTaskId;
+    if (task?.status === 'blocked') { task.status = 'queued'; delete task.equipmentId; task.updatedAt = now; }
+    writeState(state); return delay(state.automation);
+  }
+}
+
+export const repositories = { dashboard: new LocalDashboardRepository(), catalog: new LocalCatalogRepository(), inventory: new LocalInventoryRepository(), shipments: new LocalShipmentRepository(), exceptions: new LocalExceptionRepository(), system: new LocalSystemRepository(), automation: new LocalAutomationRepository() };

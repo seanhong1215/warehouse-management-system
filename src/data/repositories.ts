@@ -1,4 +1,4 @@
-import type { AuditLog, CreateExceptionInput, CreateShipmentInput, Customer, DashboardSummary, InventoryCheckInput, InventoryCheckResult, InventoryOperationInput, InventoryView, OperationException, Product, ReturnInput, Shipment, StockMovement, SystemStatus, Warehouse } from '../domain/types';
+import type { AuditLog, AutomationOverview, CreateExceptionInput, CreateReceiptInput, CreateShipmentInput, Customer, DashboardSummary, InventoryCheckInput, InventoryCheckResult, InventoryOperationInput, InventoryView, OperationException, Product, ReturnInput, Shipment, StockMovement, SystemStatus, Warehouse } from '../domain/types';
 
 export interface DashboardRepository { getSummary(): Promise<DashboardSummary>; }
 export interface CatalogRepository {
@@ -30,4 +30,11 @@ export interface ExceptionRepository {
 export interface SystemRepository {
   getStatus(): Promise<SystemStatus>;
   getAuditLogs(limit?: number): Promise<AuditLog[]>;
+}
+export interface AutomationRepository {
+  getOverview(): Promise<AutomationOverview>;
+  createReceipt(input: CreateReceiptInput): Promise<AutomationOverview>;
+  advanceTask(id: string): Promise<AutomationOverview>;
+  failTask(id: string): Promise<AutomationOverview>;
+  recoverEquipment(id: string): Promise<AutomationOverview>;
 }
