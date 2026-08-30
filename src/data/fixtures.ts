@@ -24,7 +24,11 @@ export const inventory: InventoryRecord[] = warehouses.flatMap((warehouse, wareh
   products.map((product, productIndex) => ({
     warehouseId: warehouse.id,
     productId: product.id,
-    available: 18 + warehouseIndex * 16 + productIndex * 9,
+    locationId: `${warehouse.code}-A-${String(productIndex + 1).padStart(2, '0')}`,
+    onHand: 18 + warehouseIndex * 16 + productIndex * 9,
+    reserved: 0,
+    reorderPoint: 24,
+    version: 1,
   })),
 );
 
@@ -65,4 +69,3 @@ export const dashboardFixture: DashboardSummary = {
     { method: '黑貓', hours: 22, target: 24 }, { method: '新竹', hours: 27, target: 30 }, { method: '自取', hours: 4, target: 6 },
   ],
 };
-

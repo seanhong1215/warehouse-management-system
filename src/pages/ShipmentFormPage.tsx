@@ -15,7 +15,7 @@ import FactCheckOutlinedIcon from '@mui/icons-material/FactCheckOutlined';
 import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
 import AutoAwesomeRoundedIcon from '@mui/icons-material/AutoAwesomeRounded';
 import { Link as RouterLink } from 'react-router-dom';
-import { repositories } from '../data/localRepositories';
+import { repositories } from '../data/repositoryProvider';
 import { clearShipmentDraft, readShipmentDraft, saveShipmentDraft } from '../features/shipment/shipmentDraft';
 import { shipmentSchema, type ShipmentFormValues } from '../features/shipment/shipmentSchema';
 
@@ -32,7 +32,7 @@ export function ShipmentFormPage() {
   const initialDraft = useMemo(readShipmentDraft, []);
   const [activeStep, setActiveStep] = useState(Math.min(initialDraft.activeStep, 4));
   const [inventoryError, setInventoryError] = useState<string | null>(null);
-  const [createdOrder, setCreatedOrder] = useState<string | null>(null);
+  const [createdOrder, setCreatedOrder] = useState<{ id: string; orderNo: string; awaitingStock: boolean } | null>(null);
   const queryClient = useQueryClient();
   const customers = useQuery({ queryKey: ['customers'], queryFn: () => repositories.catalog.getCustomers() });
   const products = useQuery({ queryKey: ['products'], queryFn: () => repositories.catalog.searchProducts() });
@@ -55,7 +55,7 @@ export function ShipmentFormPage() {
 
   const createShipment = useMutation({
     mutationFn: (values: ShipmentFormValues) => repositories.shipments.create(values),
-    onSuccess: async (shipment) => { clearShipmentDraft(); setCreatedOrder(shipment.orderNo); await queryClient.invalidateQueries({ queryKey: ['dashboard'] }); },
+    onSuccess: async (shipment) => { clearShipmentDraft(); setCreatedOrder({ id: shipment.id, orderNo: shipment.orderNo, awaitingStock: shipment.status === 'awaiting_stock' }); await Promise.all([queryClient.invalidateQueries({ queryKey: ['dashboard'] }), queryClient.invalidateQueries({ queryKey: ['orders'] }), queryClient.invalidateQueries({ queryKey: ['inventory'] }), queryClient.invalidateQueries({ queryKey: ['exceptions'] })]); },
   });
 
   const applyContact = (contactId: string) => {
@@ -73,15 +73,14 @@ export function ShipmentFormPage() {
       if (!result.valid) {
         const failed = result.rows.find((row) => !row.valid);
         const product = products.data?.find((entry) => entry.id === failed?.productId);
-        setInventoryError(`${product?.name ?? '商品'} 可用庫存僅 ${failed?.available ?? 0} 件，請調整數量或更換倉庫。`);
-        return;
+        setInventoryError(`${product?.name ?? '商品'} 可用庫存僅 ${failed?.available ?? 0} 件；訂單仍可建立，送出後將進入待補貨並產生缺貨異常。`);
       }
     }
     setActiveStep((step) => Math.min(4, step + 1));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  if (createdOrder) return <Box sx={{ p: { xs: 2, md: 4 }, minHeight: 'calc(100vh - 70px)', display: 'grid', placeItems: 'center' }}><Card sx={{ maxWidth: 640, width: '100%', textAlign: 'center', overflow: 'hidden' }}><Box sx={{ height: 8, bgcolor: 'success.main' }} /><CardContent sx={{ p: { xs: 3, md: 6 } }}><Box sx={{ width: 80, height: 80, borderRadius: '50%', display: 'grid', placeItems: 'center', bgcolor: alpha('#20a486', .12), color: 'success.main', mx: 'auto', mb: 2 }}><CheckCircleRoundedIcon sx={{ fontSize: 46 }} /></Box><Typography variant="overline" color="success.main" fontWeight={800}>SHIPMENT CREATED</Typography><Typography variant="h4" mt={1}>出貨單建立完成</Typography><Typography color="text.secondary" mt={1.5}>系統已完成資料驗證並加入今日出貨排程。</Typography><Box sx={{ bgcolor: '#f5f7f9', borderRadius: 2.5, p: 2.3, my: 3 }}><Typography variant="caption" color="text.secondary">出貨單號</Typography><Typography variant="h5" data-testid="created-order">{createdOrder}</Typography></Box><Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} justifyContent="center"><Button variant="outlined" onClick={() => { setCreatedOrder(null); setActiveStep(0); form.reset(); }}>建立下一張</Button><Button variant="contained" component={RouterLink} to="/dashboard">返回營運總覽</Button></Stack></CardContent></Card></Box>;
+  if (createdOrder) return <Box sx={{ p: { xs: 2, md: 4 }, minHeight: 'calc(100vh - 70px)', display: 'grid', placeItems: 'center' }}><Card sx={{ maxWidth: 640, width: '100%', textAlign: 'center', overflow: 'hidden' }}><Box sx={{ height: 8, bgcolor: createdOrder.awaitingStock ? 'warning.main' : 'success.main' }} /><CardContent sx={{ p: { xs: 3, md: 6 } }}><Box sx={{ width: 80, height: 80, borderRadius: '50%', display: 'grid', placeItems: 'center', bgcolor: alpha(createdOrder.awaitingStock ? '#ed9f2d' : '#20a486', .12), color: createdOrder.awaitingStock ? 'warning.main' : 'success.main', mx: 'auto', mb: 2 }}><CheckCircleRoundedIcon sx={{ fontSize: 46 }} /></Box><Typography variant="overline" color={createdOrder.awaitingStock ? 'warning.main' : 'success.main'} fontWeight={800}>ORDER CREATED</Typography><Typography variant="h4" mt={1}>出貨訂單建立完成</Typography><Typography color="text.secondary" mt={1.5}>{createdOrder.awaitingStock ? '目前庫存不足，訂單已進入待補貨並建立異常案件。' : '系統已完成庫存配置並加入待揀貨佇列。'}</Typography><Box sx={{ bgcolor: '#f5f7f9', borderRadius: 2.5, p: 2.3, my: 3 }}><Typography variant="caption" color="text.secondary">出貨單號</Typography><Typography variant="h5" data-testid="created-order">{createdOrder.orderNo}</Typography></Box><Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} justifyContent="center"><Button variant="outlined" onClick={() => { setCreatedOrder(null); setActiveStep(0); form.reset(); }}>建立下一張</Button><Button variant="contained" component={RouterLink} to={`/orders/${createdOrder.id}`}>查看訂單詳情</Button></Stack></CardContent></Card></Box>;
 
   return <Box sx={{ p: { xs: 2, md: 3.5 }, maxWidth: 1380, mx: 'auto' }}>
     <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ md: 'flex-end' }} mb={3}><Box><Typography variant="overline" color="primary" fontWeight={800} letterSpacing=".12em">OUTBOUND ORDER</Typography><Typography variant="h4">建立出貨單</Typography><Typography color="text.secondary" mt={.6}>依步驟完成出貨資訊，系統將同步檢查商品與倉庫庫存。</Typography></Box><Chip icon={<AutoAwesomeRoundedIcon />} label="草稿已自動保存" variant="outlined" sx={{ ml: { md: 'auto' }, color: 'text.secondary' }} /></Stack>
@@ -106,4 +105,3 @@ export function ShipmentFormPage() {
 
 function SummaryRow({ label, value }: { label: string; value: string }) { return <Stack direction="row" alignItems="flex-start" mb={1.5} spacing={1}><Typography variant="body2" color="text.secondary">{label}</Typography><Typography variant="body2" fontWeight={750} textAlign="right" ml="auto !important" maxWidth="65%">{value}</Typography></Stack>; }
 function ReviewSection({ title, children, onEdit }: { title: string; children: React.ReactNode; onEdit: () => void }) { return <Box sx={{ p: 2.2, border: '1px solid', borderColor: 'divider', borderRadius: 2.2 }}><Stack direction="row" alignItems="center" mb={1.3}><Typography fontWeight={800}>{title}</Typography><Button size="small" onClick={onEdit} sx={{ ml: 'auto' }}>編輯</Button></Stack>{children}</Box>; }
-

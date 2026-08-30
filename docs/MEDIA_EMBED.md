@@ -1,11 +1,11 @@
 # 外部網站媒體嵌入
 
-本文件說明如何將 FlowOps 的 16:9、36 秒、無音訊 H.264 功能導覽影片嵌入其他網站。影片容器連結至線上系統，並使用靜態封面作為載入及無動態效果偏好時的替代內容。
+本文件說明如何將 FlowOps 的 16:9、41 秒、無音訊 H.264 功能導覽影片嵌入其他網站。影片容器連結至線上系統，並使用靜態封面作為載入及無動態效果偏好時的替代內容。
 
 ```html
 <a
   class="project-cover"
-  href="https://seanhong1215.github.io/warehouse-management-system/"
+  href="https://flowops-warehouse-demo.shawnhong1215.workers.dev/"
   aria-label="開啟 FlowOps 倉儲管理系統"
 >
   <video
@@ -14,10 +14,10 @@
     loop
     playsinline
     preload="metadata"
-    poster="https://seanhong1215.github.io/warehouse-management-system/media/warehouse-demo-poster.webp"
+    poster="https://flowops-warehouse-demo.shawnhong1215.workers.dev/media/warehouse-demo-poster.webp"
   >
     <source
-      src="https://seanhong1215.github.io/warehouse-management-system/media/warehouse-demo.mp4"
+      src="https://flowops-warehouse-demo.shawnhong1215.workers.dev/media/warehouse-demo.mp4"
       type="video/mp4"
     />
   </video>
@@ -49,4 +49,3 @@
 ```
 
 部分行動瀏覽器可能限制自動播放。整合端應保留 `poster`，並視需要提供具備無障礙名稱的播放控制項。
-

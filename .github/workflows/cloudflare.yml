@@ -1,0 +1,50 @@
+name: 驗證並部署 Production
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-production
+  cancel-in-progress: false
+
+jobs:
+  verify-and-deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: 限制部署來源為 master
+        if: github.ref != 'refs/heads/master'
+        run: exit 1
+
+      - name: 取得原始碼
+        uses: actions/checkout@v6
+
+      - name: 設定 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: 安裝依賴與 Chromium
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: 完整品質閘門
+        run: |
+          npm run lint
+          npm run typecheck
+          npm run test:run
+          npm run test:e2e
+          npm run test:e2e:cloudflare
+
+      - name: 套用 Production migration
+        run: npm run db:migrate:remote
+
+      - name: 部署 Production
+        run: npm run deploy:cloudflare
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

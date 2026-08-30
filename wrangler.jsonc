@@ -1,0 +1,30 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "flowops-warehouse-demo",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-05-01",
+  "vars": {
+    "APP_ENVIRONMENT": "production",
+    "APP_VERSION": "1.0.0"
+  },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "flowops-warehouse-demo",
+      "database_id": "23e38a33-8afa-4185-8a1d-ffae00b574df",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "triggers": {
+    "crons": ["17 3 * * *"]
+  },
+  "observability": {
+    "enabled": false
+  }
+}

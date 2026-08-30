@@ -5,15 +5,17 @@ import { spawn, spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
-const baseURL = process.env.DEMO_BASE_URL ?? 'http://127.0.0.1:4173';
+const baseURL = process.env.DEMO_BASE_URL ?? 'http://127.0.0.1:8787';
 const outputDir = join(process.cwd(), 'public', 'media');
 const outputVideo = join(outputDir, 'warehouse-demo.mp4');
 const outputPoster = join(outputDir, 'warehouse-demo-poster.webp');
 const workDir = await mkdtemp(join(tmpdir(), 'flowops-video-'));
 let server;
+let browser;
+let context;
 
 async function waitForServer() {
-  for (let attempt = 0; attempt < 40; attempt += 1) {
+  for (let attempt = 0; attempt < 180; attempt += 1) {
     try { const response = await fetch(baseURL); if (response.ok) return; } catch { /* keep waiting */ }
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
@@ -23,11 +25,15 @@ async function waitForServer() {
 async function ensureServer() {
   try { const response = await fetch(baseURL); if (response.ok) return; } catch { /* start below */ }
   const command = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-  server = spawn(command, ['run', 'dev', '--', '--host', '127.0.0.1', '--port', '4173'], { stdio: 'ignore', detached: false });
+  server = spawn(command, ['run', 'dev:cloudflare'], {
+    stdio: 'ignore',
+    detached: false,
+    shell: process.platform === 'win32',
+  });
   await waitForServer();
 }
 
-async function pause(page, milliseconds = 700) { await page.waitForTimeout(milliseconds); }
+async function pause(page, milliseconds = 450) { await page.waitForTimeout(milliseconds); }
 async function chapter(page, title, description) {
   await page.evaluate(({ title, description }) => {
     document.querySelector('[data-video-chapter]')?.remove();
@@ -39,7 +45,7 @@ async function chapter(page, title, description) {
     element.querySelector('span').style.color = '#9fb4c8';
     document.body.appendChild(element);
   }, { title, description });
-  await pause(page, 1600);
+  await pause(page, 1100);
   await page.evaluate(() => document.querySelector('[data-video-chapter]')?.remove());
 }
 
@@ -63,42 +69,62 @@ function runFfmpeg(args) {
 
 try {
   await ensureServer(); await mkdir(outputDir, { recursive: true });
-  const browser = await chromium.launch({ headless: true });
-  const context = await browser.newContext({ viewport: { width: 1440, height: 810 }, deviceScaleFactor: 1, locale: 'zh-TW', recordVideo: { dir: workDir, size: { width: 1440, height: 810 } } });
+  browser = await chromium.launch({ headless: true });
+  context = await browser.newContext({ viewport: { width: 1440, height: 810 }, deviceScaleFactor: 1, locale: 'zh-TW', recordVideo: { dir: workDir, size: { width: 1440, height: 810 } } });
   const page = await context.newPage();
-  await page.goto(`${baseURL}/#/login`); await pause(page, 1200);
-  await chapter(page, 'FlowOps 倉儲營運中台', '從營運指標到多品項出貨，45 秒掌握核心流程');
-  await page.getByRole('button', { name: '一鍵填入 Demo 帳號' }).click(); await pause(page, 700);
+  await page.goto(`${baseURL}/#/login`); await pause(page, 500);
+  await chapter(page, 'FlowOps Warehouse OS', '整合 WMS、簡化 WES 與倉儲履約流程');
+  await page.getByRole('button', { name: '填入試用帳號' }).click(); await pause(page, 400);
   await page.getByRole('button', { name: '登入工作區' }).click();
-  await page.getByRole('heading', { name: '倉儲營運總覽' }).waitFor(); await pause(page, 1200);
+  await page.getByRole('heading', { name: '倉儲營運總覽' }).waitFor(); await pause(page, 500);
   await page.screenshot({ path: join(workDir, 'poster.png') });
-  await chapter(page, '即時營運總覽', '六項 KPI 與出入庫、庫存、物流及配送時效圖表');
-  await page.getByText('每日出入庫量').hover(); await pause(page, 1900);
-  await page.getByRole('link', { name: '建立出貨單' }).click(); await pause(page, 900);
-  await chapter(page, '五步驟出貨流程', '清楚分段、即時驗證，草稿自動保存');
+  await chapter(page, '營運總覽', '庫存、訂單、配送與異常指標即時彙整');
+
+  await page.getByRole('link', { name: '自動化作業' }).click(); await pause(page);
+  await chapter(page, '自動化收貨與上架', '收貨建立 LPN，並由 WES 任務驅動 AGV 搬運');
+  await page.getByRole('button', { name: '建立收貨任務' }).click(); await pause(page, 250);
+  await choose(page, '商品 / SKU', 'SKU-A1024・商品 A｜輕量收納箱');
+  await choose(page, '目標儲位', 'WH-N01-A-01・可用 120');
+  await page.getByLabel('收貨數量').fill('5');
+  await page.getByRole('button', { name: '確認收貨並建立任務' }).click();
+  await page.getByTestId('task-queued').waitFor();
+  await chapter(page, 'LPN 與任務佇列', '貨物先停留收貨月台，完成上架後才寫入庫存');
+  await page.getByRole('button', { name: '指派 AGV' }).click(); await page.getByTestId('task-assigned').waitFor();
+  await page.getByRole('button', { name: '開始搬運' }).click(); await page.getByTestId('task-in_progress').waitFor();
+  await page.getByRole('button', { name: '完成上架' }).click(); await page.getByTestId('task-completed').waitFor();
+  await chapter(page, 'AGV 任務完成', '儲位容量、LPN、庫存流水與 Dashboard 同步更新');
+
+  await page.getByRole('link', { name: '庫存管理' }).click(); await pause(page);
+  await chapter(page, '庫存與流水', '追蹤帳面量、保留量、可用量及每筆自動上架紀錄');
+  const inventoryRow = page.getByRole('row').filter({ hasText: 'SKU-A1024' }).first();
+  await inventoryRow.getByRole('link', { name: '查看流水' }).click(); await pause(page);
+  await chapter(page, '可追溯庫存', '任務編號、異動原因與結存數量完整保留');
+
+  await page.getByRole('link', { name: '建立出貨單' }).click(); await pause(page);
+  await chapter(page, '大型動態表單', '五步驟處理客戶、商品、倉儲、物流與確認資訊');
   await choose(page, '客戶', 'C-24018・森野生活選物');
   await choose(page, '聯絡人', '林佳穎・0912-345-678');
-  await page.getByRole('button', { name: '儲存並繼續' }).click(); await pause(page, 700);
-  await chapter(page, '動態商品明細', '自由新增商品列，展示 React Hook Form 欄位陣列');
+  await page.getByRole('button', { name: '儲存並繼續' }).click(); await pause(page, 250);
   await choose(page, '商品 / SKU', 'SKU-A1024・商品 A｜輕量收納箱');
-  await page.getByLabel('數量').fill('10'); await pause(page, 500);
-  await page.getByRole('button', { name: '新增商品' }).click(); await pause(page, 400);
-  await page.getByLabel('商品 / SKU').nth(1).click(); await page.getByRole('option', { name: 'SKU-B0520・商品 B｜模組層架' }).click();
-  await page.getByLabel('數量').nth(1).fill('5'); await pause(page, 500);
-  await page.getByRole('button', { name: '新增商品' }).click();
-  await page.getByLabel('商品 / SKU').nth(2).click(); await page.getByRole('option', { name: 'SKU-C2088・商品 C｜防潮整理袋' }).click();
-  await page.getByLabel('數量').nth(2).fill('20'); await pause(page, 1200);
-  await page.getByRole('button', { name: '儲存並繼續' }).click(); await pause(page, 700);
+  await page.getByLabel('數量').fill('24');
+  await page.getByRole('button', { name: '儲存並繼續' }).click(); await pause(page, 250);
   await choose(page, '出貨倉庫', 'WH-N01・北區物流中心');
-  await chapter(page, '庫存與履約規則', '送出前重新檢查倉庫可用量與揀貨方式');
-  await page.getByRole('button', { name: '儲存並繼續' }).click(); await pause(page, 1000);
-  await page.getByRole('button', { name: '儲存並繼續' }).click(); await pause(page, 900);
-  await chapter(page, '出貨摘要確認', '一次確認客戶、35 件商品、倉庫、物流與收件資訊');
+  await page.getByRole('button', { name: '儲存並繼續' }).click(); await pause(page, 250);
+  await page.getByRole('button', { name: '儲存並繼續' }).click(); await pause(page, 250);
+  await chapter(page, '訂單確認', '送出前集中檢查商品、庫存、倉庫與配送資訊');
   await page.getByRole('button', { name: '確認建立出貨單' }).click();
-  await page.getByRole('heading', { name: '出貨單建立完成' }).waitFor();
-  await chapter(page, '建立完成', '產生出貨單號並同步更新營運總覽');
-  await page.getByRole('link', { name: '返回營運總覽' }).click(); await pause(page, 2400);
-  await context.close(); await browser.close();
+  await page.getByRole('heading', { name: '出貨訂單建立完成' }).waitFor();
+  await chapter(page, '庫存配置與異常', '庫存不足時轉為待補貨，並自動建立關聯案件');
+  await page.getByRole('link', { name: '查看訂單詳情' }).click(); await pause(page);
+  await chapter(page, '訂單履約中心', '依序追蹤配置、揀貨、出貨、配送與完成狀態');
+  await page.getByRole('link', { name: '異常追蹤' }).click(); await pause(page);
+  await chapter(page, '異常追蹤', '缺貨、配送與退貨案件均保留負責人及處理結果');
+  await page.getByRole('link', { name: '系統狀態' }).click(); await pause(page);
+  await chapter(page, '全端營運控制', 'Worker、D1、角色權限、稽核與 Request ID 共同守護作業');
+  await page.getByRole('link', { name: '營運總覽' }).click(); await pause(page, 650);
+  await chapter(page, '完整資料閉環', '收貨、庫存、訂單、履約與異常回寫同一營運視圖');
+  await context.close(); context = undefined;
+  await browser.close(); browser = undefined;
 
   const rawVideo = join(workDir, (await readdir(workDir)).find((file) => file.endsWith('.webm')));
   const duration = probe(rawVideo);
@@ -107,6 +133,8 @@ try {
   runFfmpeg(['-y', '-i', join(workDir, 'poster.png'), '-c:v', 'libwebp', '-quality', '82', outputPoster]);
   console.log(`已建立 ${outputVideo}（${duration.toFixed(1)} 秒）`);
 } finally {
+  await context?.close().catch(() => undefined);
+  await browser?.close().catch(() => undefined);
   if (server) server.kill();
-  await rm(workDir, { recursive: true, force: true });
+  await rm(workDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }

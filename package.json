@@ -6,17 +6,22 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:cloudflare": "tsc -b && vite build --mode cloudflare",
+    "dev:cloudflare": "npm run db:migrate:local && npm run build:cloudflare && wrangler dev --local --port 8787",
+    "db:migrate:local": "wrangler d1 migrations apply flowops-warehouse-demo --local",
+    "db:migrate:remote": "wrangler d1 migrations apply flowops-warehouse-demo --remote",
+    "deploy:cloudflare": "npm run build:cloudflare && wrangler deploy",
+    "db:backup:production": "wrangler d1 export flowops-warehouse-demo --remote --output backups/flowops-production.sql",
     "preview": "vite preview",
-    "preview:pages": "node scripts/preview-pages.mjs",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "tsc -b --pretty false",
     "test": "vitest",
     "test:run": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
+    "test:e2e:cloudflare": "playwright test --config playwright.cloudflare.config.ts",
     "demo:video": "node scripts/build-demo-video.mjs",
-    "demo:video:check": "node scripts/check-demo-video.mjs",
-    "preview:smoke": "playwright test --config playwright.preview.config.ts"
+    "demo:video:check": "node scripts/check-demo-video.mjs"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
@@ -33,6 +38,7 @@
     "zod": "^4.1.5"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "4.20260702.1",
     "@eslint/js": "^9.34.0",
     "@playwright/test": "^1.55.0",
     "@testing-library/jest-dom": "^6.8.0",
@@ -52,6 +58,7 @@
     "typescript": "~5.8.3",
     "typescript-eslint": "^8.41.0",
     "vite": "^7.1.3",
-    "vitest": "^3.2.4"
+    "vitest": "^3.2.4",
+    "wrangler": "4.85.0"
   }
 }
