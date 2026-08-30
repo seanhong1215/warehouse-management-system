@@ -9,6 +9,7 @@ const baseURL = process.env.DEMO_BASE_URL ?? 'http://127.0.0.1:8787';
 const outputDir = join(process.cwd(), 'public', 'media');
 const outputVideo = join(outputDir, 'warehouse-demo.mp4');
 const outputPoster = join(outputDir, 'warehouse-demo-poster.webp');
+const outputGif = join(outputDir, 'warehouse-demo.gif');
 const workDir = await mkdtemp(join(tmpdir(), 'flowops-video-'));
 let server;
 let browser;
@@ -131,7 +132,8 @@ try {
   const fadeStart = Math.max(0, duration - 0.7).toFixed(2);
   runFfmpeg(['-y', '-i', rawVideo, '-vf', `fade=t=in:st=0:d=0.4,fade=t=out:st=${fadeStart}:d=0.65`, '-r', '30', '-c:v', 'libx264', '-preset', 'medium', '-crf', '28', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', outputVideo]);
   runFfmpeg(['-y', '-i', join(workDir, 'poster.png'), '-c:v', 'libwebp', '-quality', '82', outputPoster]);
-  console.log(`已建立 ${outputVideo}（${duration.toFixed(1)} 秒）`);
+  runFfmpeg(['-y', '-ss', '0.5', '-i', outputVideo, '-filter_complex', 'fps=8,scale=960:-2:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=128:stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle', '-loop', '0', outputGif]);
+  console.log(`已建立 ${outputVideo} 與 README GIF（${duration.toFixed(1)} 秒）`);
 } finally {
   await context?.close().catch(() => undefined);
   await browser?.close().catch(() => undefined);

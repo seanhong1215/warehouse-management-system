@@ -9,11 +9,9 @@
 [![Playwright](https://img.shields.io/badge/E2E-Playwright-2ead33?logo=playwright)](https://playwright.dev/)
 [![Cloudflare](https://img.shields.io/badge/Full--stack-Workers%20%2B%20D1-f38020?logo=cloudflare)](./docs/CLOUDFLARE_FREE.md)
 
-[**Production**](https://flowops-warehouse-demo.shawnhong1215.workers.dev/) · [**37 秒功能導覽**](https://flowops-warehouse-demo.shawnhong1215.workers.dev/media/warehouse-demo.mp4)
+[**Production**](https://flowops-warehouse-demo.shawnhong1215.workers.dev/)
 
-<a href="https://flowops-warehouse-demo.shawnhong1215.workers.dev/">
-  <img src="./public/media/warehouse-demo-poster.webp" alt="FlowOps 倉儲營運總覽" width="100%" />
-</a>
+<img src="./public/media/warehouse-demo.gif" alt="FlowOps Warehouse OS 功能導覽" width="100%" />
 
 </div>
 
@@ -194,8 +192,9 @@ npm run demo:video:check
 
 - `public/media/warehouse-demo.mp4`
 - `public/media/warehouse-demo-poster.webp`
+- `public/media/warehouse-demo.gif`
 
-影片規格為 1440×810、H.264、yuv420p、30–60 秒且低於 10MB。37 秒整合版涵蓋 Dashboard、LPN／AGV 自動上架、庫存流水、動態訂單表單、缺貨配置、訂單中心、異常追蹤與全端系統狀態。
+MP4 規格為 1440×810、H.264、yuv420p、30–60 秒且低於 10MB；README 使用 960×540 GIF 直接播放。37 秒整合版涵蓋 Dashboard、LPN／AGV 自動上架、庫存流水、動態訂單表單、缺貨配置、訂單中心、異常追蹤與全端系統狀態。
 
 外部網站的媒體嵌入方式見 [docs/MEDIA_EMBED.md](./docs/MEDIA_EMBED.md)。
 
