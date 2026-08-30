@@ -71,22 +71,53 @@ export function sandboxCookie(id: string, request: Request) {
 
 export async function ensureSandbox(db: D1Database, sandboxId: string) {
   const existing = await db.prepare('SELECT id FROM sandboxes WHERE id = ?').bind(sandboxId).first();
-  if (existing) return;
   const now = new Date();
-  const expiresAt = new Date(now.getTime() + SANDBOX_TTL_HOURS * 3600_000).toISOString();
-  const statements = [
-    db.prepare('INSERT OR IGNORE INTO sandboxes (id, created_at, expires_at) VALUES (?, ?, ?)').bind(sandboxId, now.toISOString(), expiresAt),
-    ...initialInventory.map((record) => db.prepare(`
-      INSERT OR IGNORE INTO inventory
-        (sandbox_id, warehouse_id, product_id, location_id, on_hand, reserved, reorder_point)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).bind(sandboxId, record.warehouseId, record.productId, record.locationId, record.onHand, record.reserved, record.reorderPoint)),
-  ];
-  await db.batch(statements);
+  if (!existing) {
+    const expiresAt = new Date(now.getTime() + SANDBOX_TTL_HOURS * 3600_000).toISOString();
+    await db.batch([
+      db.prepare('INSERT OR IGNORE INTO sandboxes (id, created_at, expires_at) VALUES (?, ?, ?)').bind(sandboxId, now.toISOString(), expiresAt),
+      ...initialInventory.map((record) => db.prepare(`
+        INSERT OR IGNORE INTO inventory
+          (sandbox_id, warehouse_id, product_id, location_id, on_hand, reserved, reorder_point)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `).bind(sandboxId, record.warehouseId, record.productId, record.locationId, record.onHand, record.reserved, record.reorderPoint)),
+    ]);
+  }
+
+  const locationSeeds = [
+    ['wh-north', 'WH-N01-DOCK-IN', '收貨月台', 'dock', 9999],
+    ['wh-north', 'WH-N01-A-01', 'A 區', 'rack', 120],
+    ['wh-north', 'WH-N01-A-02', 'A 區', 'rack', 120],
+    ['wh-central', 'WH-C01-DOCK-IN', '收貨月台', 'dock', 9999],
+    ['wh-central', 'WH-C01-A-01', 'A 區', 'rack', 120],
+    ['wh-central', 'WH-C01-A-02', 'A 區', 'rack', 120],
+    ['wh-south', 'WH-S01-DOCK-IN', '收貨月台', 'dock', 9999],
+    ['wh-south', 'WH-S01-A-01', 'A 區', 'rack', 120],
+    ['wh-south', 'WH-S01-A-02', 'A 區', 'rack', 120],
+  ] as const;
+  await db.batch([
+    ...locationSeeds.map(([warehouseId, code, zone, type, capacity]) => db.prepare(`
+      INSERT OR IGNORE INTO warehouse_locations
+        (id, sandbox_id, warehouse_id, code, zone, location_type, capacity, occupied, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'available')
+    `).bind(`${sandboxId}:loc:${code}`, sandboxId, warehouseId, code, zone, type, capacity)),
+    db.prepare(`INSERT OR IGNORE INTO automation_equipment
+      (id, sandbox_id, code, name, equipment_type, status, battery, current_task_id, updated_at)
+      VALUES (?, ?, 'AGV-01', '自動搬運車 01', 'agv', 'idle', 92, NULL, ?)`)
+      .bind(`${sandboxId}:eq:agv-01`, sandboxId, now.toISOString()),
+    db.prepare(`INSERT OR IGNORE INTO automation_equipment
+      (id, sandbox_id, code, name, equipment_type, status, battery, current_task_id, updated_at)
+      VALUES (?, ?, 'AGV-02', '自動搬運車 02', 'agv', 'idle', 78, NULL, ?)`)
+      .bind(`${sandboxId}:eq:agv-02`, sandboxId, now.toISOString()),
+  ]);
 }
 
 export async function resetSandbox(db: D1Database, sandboxId: string) {
   await db.batch([
+    db.prepare('DELETE FROM warehouse_tasks WHERE sandbox_id = ?').bind(sandboxId),
+    db.prepare('DELETE FROM handling_units WHERE sandbox_id = ?').bind(sandboxId),
+    db.prepare("UPDATE warehouse_locations SET occupied = 0, status = 'available' WHERE sandbox_id = ?").bind(sandboxId),
+    db.prepare("UPDATE automation_equipment SET status = 'idle', current_task_id = NULL, battery = CASE code WHEN 'AGV-01' THEN 92 ELSE 78 END, updated_at = ? WHERE sandbox_id = ?").bind(new Date().toISOString(), sandboxId),
     db.prepare('DELETE FROM orders WHERE sandbox_id = ?').bind(sandboxId),
     db.prepare('DELETE FROM stock_movements WHERE sandbox_id = ?').bind(sandboxId),
     db.prepare('DELETE FROM inventory WHERE sandbox_id = ?').bind(sandboxId),

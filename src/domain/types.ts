@@ -39,6 +39,14 @@ export interface SystemStatus {
   auditCount: number;
 }
 
+export type WarehouseTaskStatus = 'queued' | 'assigned' | 'in_progress' | 'blocked' | 'completed';
+export interface WarehouseLocation { id: string; warehouseId: string; code: string; zone: string; type: string; capacity: number; occupied: number; status: string; }
+export interface HandlingUnit { id: string; lpn: string; productId: string; quantity: number; locationId: string; status: string; createdAt: string; }
+export interface AutomationEquipment { id: string; code: string; name: string; type: string; status: 'idle' | 'busy' | 'fault'; battery: number; currentTaskId?: string; updatedAt: string; }
+export interface WarehouseTask { id: string; taskNo: string; type: string; status: WarehouseTaskStatus; priority: string; sourceLocationId: string; targetLocationId: string; handlingUnitId: string; equipmentId?: string; createdAt: string; updatedAt: string; }
+export interface AutomationOverview { locations: WarehouseLocation[]; handlingUnits: HandlingUnit[]; tasks: WarehouseTask[]; equipment: AutomationEquipment[]; }
+export interface CreateReceiptInput { warehouseId: string; productId: string; quantity: number; targetLocationId: string; priority: 'normal' | 'high'; }
+
 export interface Contact {
   id: string;
   name: string;

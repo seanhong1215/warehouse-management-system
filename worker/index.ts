@@ -19,12 +19,13 @@ import {
   resetDemo,
   updateException,
 } from './api';
+import { advanceTask, createReceipt, failTask, getAutomationOverview, recoverEquipment } from './automation';
 import { ensureSandbox, getSandbox, sandboxCookie } from './db';
 import { clearSessionCookie, getSession, login, logout, requireMutationProtection, requireRole, requireSession, sessionCookie } from './auth';
 import { errorResponse, HttpError, json, readJson } from './http';
 import { getSystemStatus, listAuditLogs, withSecurityHeaders, writeAudit } from './operations';
 import type { Env, RequestContext } from './types';
-import type { CreateExceptionInput, InventoryCheckInput, InventoryOperationInput, ReturnInput } from '../src/domain/types';
+import type { CreateExceptionInput, CreateReceiptInput, InventoryCheckInput, InventoryOperationInput, ReturnInput } from '../src/domain/types';
 
 function method(request: Request, expected: string) {
   if (request.method !== expected) throw new HttpError(405, '此 API 不支援目前的 HTTP 方法');
@@ -67,6 +68,28 @@ async function route(context: RequestContext) {
     method(context.request, 'POST');
     requireRole(context.session, ['admin', 'inventory']);
     return json(await operateInventory(context, await readJson<InventoryOperationInput>(context.request)));
+  }
+  if (path === '/api/automation/overview') {
+    method(context.request, 'GET');
+    return json(await getAutomationOverview(context));
+  }
+  if (path === '/api/automation/receipts') {
+    method(context.request, 'POST');
+    requireRole(context.session, ['admin', 'inventory']);
+    return json(await createReceipt(context, await readJson<CreateReceiptInput>(context.request)), 201);
+  }
+  const automationTaskAction = match(path, /^\/api\/automation\/tasks\/([^/]+)\/(advance|fail)$/);
+  if (automationTaskAction) {
+    method(context.request, 'POST');
+    requireRole(context.session, ['admin', 'inventory']);
+    const [id = '', action = ''] = automationTaskAction;
+    return json(action === 'advance' ? await advanceTask(context, id) : await failTask(context, id));
+  }
+  const equipmentAction = match(path, /^\/api\/automation\/equipment\/([^/]+)\/recover$/);
+  if (equipmentAction) {
+    method(context.request, 'POST');
+    requireRole(context.session, ['admin', 'inventory']);
+    return json(await recoverEquipment(context, equipmentAction[0] ?? ''));
   }
   const inventoryMatch = match(path, /^\/api\/inventory\/([^/]+)\/([^/]+)$/);
   if (inventoryMatch) {

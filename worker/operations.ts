@@ -22,6 +22,10 @@ function auditDetails(path: string, body: unknown) {
   if (path === '/api/orders') {
     return { customerId: input.customerId, warehouseId: input.warehouseId, itemCount: Array.isArray(input.items) ? input.items.length : 0, logisticsMethod: input.logisticsMethod };
   }
+  if (path === '/api/automation/receipts') {
+    return { warehouseId: input.warehouseId, productId: input.productId, quantity: input.quantity, targetLocationId: input.targetLocationId, priority: input.priority };
+  }
+  if (path.startsWith('/api/automation/')) return { simulation: true };
   if (path.includes('/return')) return { dispositionCount: Array.isArray(input.dispositions) ? input.dispositions.length : 0 };
   if (path.startsWith('/api/exceptions')) return { title: input.title, severity: input.severity, status: input.status, assignee: input.assignee };
   return {};
