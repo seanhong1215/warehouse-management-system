@@ -1,30 +1,21 @@
-name: 驗證並部署 Cloudflare 環境
+name: 驗證並部署 Production
 
-on:
-  workflow_dispatch:
-    inputs:
-      environment:
-        description: 部署目標
-        required: true
-        type: choice
-        options:
-          - staging
-          - production
+on: workflow_dispatch
 
 permissions:
   contents: read
 
 concurrency:
-  group: cloudflare-${{ inputs.environment }}
+  group: cloudflare-production
   cancel-in-progress: false
 
 jobs:
   verify-and-deploy:
     runs-on: ubuntu-latest
-    environment: ${{ inputs.environment }}
+    environment: production
     steps:
-      - name: 限制 production 僅能由 master 部署
-        if: inputs.environment == 'production' && github.ref != 'refs/heads/master'
+      - name: 限制部署來源為 master
+        if: github.ref != 'refs/heads/master'
         run: exit 1
 
       - name: 取得原始碼
@@ -49,20 +40,10 @@ jobs:
           npm run test:e2e
           npm run test:e2e:cloudflare
 
-      - name: 套用 Staging migration
-        if: inputs.environment == 'staging'
-        run: npm run db:migrate:staging
-
-      - name: 部署 Staging
-        if: inputs.environment == 'staging'
-        run: npm run deploy:staging
-
       - name: 套用 Production migration
-        if: inputs.environment == 'production'
         run: npm run db:migrate:remote
 
       - name: 部署 Production
-        if: inputs.environment == 'production'
         run: npm run deploy:cloudflare
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

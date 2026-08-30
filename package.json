@@ -10,13 +10,9 @@
     "dev:cloudflare": "npm run db:migrate:local && npm run build:cloudflare && wrangler dev --local --port 8787",
     "db:migrate:local": "wrangler d1 migrations apply flowops-warehouse-demo --local",
     "db:migrate:remote": "wrangler d1 migrations apply flowops-warehouse-demo --remote",
-    "db:migrate:staging": "wrangler d1 migrations apply flowops-warehouse-staging --remote --env staging",
     "deploy:cloudflare": "npm run build:cloudflare && wrangler deploy",
-    "deploy:staging": "npm run build:cloudflare && wrangler deploy --env staging",
     "db:backup:production": "wrangler d1 export flowops-warehouse-demo --remote --output backups/flowops-production.sql",
-    "db:backup:staging": "wrangler d1 export flowops-warehouse-staging --remote --env staging --output backups/flowops-staging.sql",
     "preview": "vite preview",
-    "preview:pages": "node scripts/preview-pages.mjs",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "tsc -b --pretty false",
     "test": "vitest",
@@ -25,8 +21,7 @@
     "test:e2e": "playwright test",
     "test:e2e:cloudflare": "playwright test --config playwright.cloudflare.config.ts",
     "demo:video": "node scripts/build-demo-video.mjs",
-    "demo:video:check": "node scripts/check-demo-video.mjs",
-    "preview:smoke": "playwright test --config playwright.preview.config.ts"
+    "demo:video:check": "node scripts/check-demo-video.mjs"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
