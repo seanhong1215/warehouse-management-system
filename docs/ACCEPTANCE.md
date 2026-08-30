@@ -29,7 +29,7 @@ npm run preview
 15. 依序執行「指派 AGV」、「開始搬運」及「完成上架」，確認任務為「已上架」、儲位占用為 `5 / 120`，庫存成為 23 並存在「自動上架完成」流水。
 16. 再建立一筆收貨任務，指派 AGV 後點擊「模擬故障」，確認任務與設備分別為異常／故障；點擊「復原設備」後確認任務重新等待指派。
 
-現有功能導覽影片維持前一版已確認的核心流程；自動化收貨與上架功能經人工驗收確認後，再同步更新影片。
+37 秒整合版功能導覽影片涵蓋營運總覽、自動化收貨與上架、庫存流水、大型訂單表單、缺貨異常、訂單履約與系統狀態。
 
 ## Cloudflare 全端與正式營運模擬驗收
 
@@ -53,12 +53,10 @@ npm run test:e2e:cloudflare
 12. 建立自動收貨任務，確認 LPN、儲位、AGV 狀態、庫存延後入帳、設備故障／復原及唯讀角色拒絕皆符合規則。
 13. 確認完整 12 項 Cloudflare E2E 通過。
 
-## Staging 遠端驗收
+## Production 部署後檢查
 
 ```powershell
-$env:CLOUDFLARE_BASE_URL='https://flowops-warehouse-staging.shawnhong1215.workers.dev'
-npm run test:e2e:cloudflare
-Remove-Item Env:\CLOUDFLARE_BASE_URL
+Invoke-RestMethod 'https://flowops-warehouse-demo.shawnhong1215.workers.dev/api/health'
 ```
 
-全部通過後才可將相同 commit 合併至 `master`，再由 Production workflow 套用 migration 與部署。功能導覽影片只在 Production 功能經人工確認後更新。
+正式環境僅由 `master` 部署。部署後確認 health 回傳 `environment: production`、預期版本與正常伺服器時間；功能流程由部署前的本機 Worker／D1 E2E 驗證。

@@ -7,10 +7,9 @@
 [![React](https://img.shields.io/badge/React-19-149eca?logo=react)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178c6?logo=typescript)](https://www.typescriptlang.org/)
 [![Playwright](https://img.shields.io/badge/E2E-Playwright-2ead33?logo=playwright)](https://playwright.dev/)
-[![GitHub Pages](https://img.shields.io/badge/Deploy-GitHub%20Pages-222?logo=github)](https://seanhong1215.github.io/warehouse-management-system/)
 [![Cloudflare](https://img.shields.io/badge/Full--stack-Workers%20%2B%20D1-f38020?logo=cloudflare)](./docs/CLOUDFLARE_FREE.md)
 
-[**Production**](https://flowops-warehouse-demo.shawnhong1215.workers.dev/) · [**Staging**](https://flowops-warehouse-staging.shawnhong1215.workers.dev/) · [**前端備援**](https://seanhong1215.github.io/warehouse-management-system/) · [**41 秒功能導覽**](https://seanhong1215.github.io/warehouse-management-system/media/warehouse-demo.mp4)
+[**Production**](https://flowops-warehouse-demo.shawnhong1215.workers.dev/) · [**37 秒功能導覽**](https://flowops-warehouse-demo.shawnhong1215.workers.dev/media/warehouse-demo.mp4)
 
 <a href="https://flowops-warehouse-demo.shawnhong1215.workers.dev/">
   <img src="./public/media/warehouse-demo-poster.webp" alt="FlowOps 倉儲營運總覽" width="100%" />
@@ -22,7 +21,7 @@
 
 FlowOps 是一套物流與倉儲營運管理全端系統，整合收貨、LPN、儲位、自動上架任務、庫存、訂單配置、揀貨出貨、配送、退貨、異常追蹤與營運指標，提供可完整操作且資料互相連動的倉儲流程。
 
-專案提供兩種資料模式：GitHub Pages 使用 fixtures 與版本化 `localStorage`；Cloudflare build 使用同網域 Worker REST API 與 D1。兩種模式共用 Repository interfaces 與相同 React 頁面，因此可獨立驗證前端備援及完整全端互動。
+專案採單一正式部署：Cloudflare Worker 同時提供 React 靜態資產與 REST API，D1 保存營運資料。本機開發可使用 fixtures 與版本化 `localStorage`，或以 Wrangler 啟動 Worker／D1 全端模式；兩種本機模式共用 Repository interfaces 與相同 React 頁面。
 
 Cloudflare 模式由 Worker 驗證帳號與角色，使用 HttpOnly session cookie、CSRF token 與 24 小時資料 sandbox。各訪客的庫存、訂單、流水、異常及稽核資料互相隔離；公開帳號僅供流程模擬，不應輸入真實個人資料。
 
@@ -56,7 +55,7 @@ Cloudflare 模式由 Worker 驗證帳號與角色，使用 HttpOnly session cook
 - Worker 伺服器 session、四角色 RBAC、CSRF 與登入限流。
 - Request ID、安全回應標頭、操作稽核與系統健康狀態。
 - 庫存版本控制，過期畫面不可覆寫較新的庫存結果。
-- Local、Staging、Production 三套環境與獨立 D1。
+- Local 測試環境與 Cloudflare Production 單一正式環境。
 - 360px、768px、1440px 響應式後台 UI。
 - Vitest、React Testing Library、Playwright E2E 與 GitHub Actions 品質閘門。
 
@@ -97,7 +96,7 @@ Cloudflare 模式由 Worker 驗證帳號與角色，使用 HttpOnly session cook
 | API | Cloudflare Worker REST API、session、RBAC、CSRF、rate limit、冪等 mutation |
 | Routing | React Router HashRouter |
 | Test | Vitest、React Testing Library、Playwright |
-| Delivery | GitHub Actions、GitHub Pages、Cloudflare Staging／Production |
+| Delivery | GitHub Actions、Cloudflare Workers Production |
 | Media | Playwright recording、ffmpeg-static、H.264 |
 
 ```text
@@ -141,7 +140,6 @@ npm run test:run          # Unit + component
 npm run test:e2e          # Playwright Chromium
 npm run test:e2e:cloudflare # Worker + D1 全端 E2E
 npm run build             # Production build
-npm run preview:smoke     # GitHub Pages 子路徑 production smoke
 npm run demo:video:check  # MP4 codec / duration / dimensions / size
 ```
 
@@ -164,7 +162,7 @@ npm run demo:video:check  # MP4 codec / duration / dimensions / size
 - AGV 故障阻擋、設備復原與任務重新排隊。
 - 自動上架完成前庫存不變，完成後建立入庫流水並同步入帳。
 
-`master` push 後，GitHub Actions 會重新執行 lint、typecheck、unit/component、E2E 與正式 build；全部通過才部署 Pages。Cloudflare workflow 由 GitHub Environment 控制，Staging 可由功能分支手動部署，Production 僅允許 `master`。
+正式版本只由 `master` 部署。GitHub Actions 在 Production 部署前執行 lint、typecheck、unit/component、本機 E2E 與本機 Worker／D1 E2E；全部通過後才套用 D1 migration 並部署 Cloudflare Worker。
 
 ## 建立功能導覽影片
 
@@ -178,13 +176,13 @@ npm run demo:video:check
 - `public/media/warehouse-demo.mp4`
 - `public/media/warehouse-demo-poster.webp`
 
-影片規格為 1440×810、H.264、yuv420p、30–60 秒且低於 10MB。現有影片涵蓋 Dashboard、庫存入庫與流水、動態訂單表單、缺貨配置、訂單中心及異常追蹤；自動化倉儲段落將在功能驗收確認後再更新。
+影片規格為 1440×810、H.264、yuv420p、30–60 秒且低於 10MB。37 秒整合版涵蓋 Dashboard、LPN／AGV 自動上架、庫存流水、動態訂單表單、缺貨配置、訂單中心、異常追蹤與全端系統狀態。
 
 外部網站的媒體嵌入方式見 [docs/MEDIA_EMBED.md](./docs/MEDIA_EMBED.md)。
 
 ## 營運模擬範圍
 
-Cloudflare build 已使用 `Api*Repository`、Worker API 與 D1 保存 session、訂單、庫存、流水、異常、LPN、儲位、設備任務及稽核資料；GitHub Pages 繼續使用 `Local*Repository` 作為獨立備援。此版本可模擬正式營運的身分、權限、環境隔離、資料一致性、部署與回復流程，也能呈現 WMS 與簡化 WES 的任務互動；AGV 回報為應用層狀態模擬，不會控制真實 PLC、WCS、輸送線或搬運設備。專案仍是免費公開沙盒，不承擔 SLA、真實個資、企業 SSO、設備整合或災難復原承諾。完整建立、部署及維護方式見 [Cloudflare 免費全端操作](./docs/CLOUDFLARE_FREE.md)。
+Production 使用 `Api*Repository`、Worker API 與 D1 保存 session、訂單、庫存、流水、異常、LPN、儲位、設備任務及稽核資料；`Local*Repository` 僅供本機開發與測試。此版本可模擬正式營運的身分、權限、資料一致性、部署與回復流程，也能呈現 WMS 與簡化 WES 的任務互動；AGV 回報為應用層狀態模擬，不會控制真實 PLC、WCS、輸送線或搬運設備。專案仍是免費公開沙盒，不承擔 SLA、真實個資、企業 SSO、設備整合或災難復原承諾。完整建立、部署及維護方式見 [Cloudflare 免費全端操作](./docs/CLOUDFLARE_FREE.md)。
 
 ## 授權
 

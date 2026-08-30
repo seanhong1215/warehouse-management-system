@@ -80,6 +80,6 @@ Dashboard 會從 operational store 計算待處理訂單、低庫存、配送中
 「系統狀態」顯示 Worker 環境、部署版本、D1 連線、伺服器時間、sandbox 到期時間與稽核筆數。管理員及主管可檢視最近 50 筆寫入紀錄，以 Request ID 對照 API 錯誤與操作來源。
 
 ```text
-功能分支 → 本機完整測試 → Staging migration → Staging 部署
-        → 遠端 E2E → 人工確認 → master → Production migration／部署
+功能分支 → 本機完整測試 → 合併 master
+        → Production migration／部署 → Production 健康檢查
 ```

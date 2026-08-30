@@ -1,196 +1,153 @@
-# Cloudflare 免費全端操作與維護
+# Cloudflare 免費方案部署與維護
 
-## 架構
+## 最終架構
 
 ```text
-React Static Assets
-       ↓ 同網域
-Cloudflare Worker /api/*
-       ├─ Session / RBAC / CSRF / Rate Limit
+Local development / Local E2E
+       ↓ 完整品質閘門
+master
+       ↓ migration + deploy
+Cloudflare Worker Production
+       ├─ React static assets
+       ├─ REST API / Session / RBAC / CSRF
        ├─ Request ID / Security Headers / Audit
        ├─ WMS Inventory / LPN / Location
-       ├─ Simplified WES Task / AGV Simulation
-       ↓ DB binding
-Cloudflare D1（Staging / Production 隔離）
+       └─ Simplified WES Task / AGV Simulation
+                    ↓ DB binding
+              Cloudflare D1 Production
 ```
 
-Worker 同時部署 React 靜態資產與 REST API。非 `/api/*` 路徑使用 SPA fallback；前端依 `VITE_DATA_MODE` 選擇 `Local*Repository` 或 `Api*Repository`，不需要維護兩套頁面。
+專案只維護一個正式部署環境。功能開發、資料 migration 與 E2E 均先在本機完成，不建立長期 Staging、GitHub Pages 或第二套遠端資料庫。
+
+Worker 同時提供 React 靜態資產與 `/api/*` REST API。正式環境使用 `Api*Repository`；`Local*Repository` 僅供本機前端開發及測試。
+
+## 本機開發與測試
+
+需求：Node.js 20.3 以上。
+
+純前端模式：
+
+```bash
+npm install
+npm run dev
+```
+
+開啟 `http://127.0.0.1:5173/#/login`。資料保存於瀏覽器 `localStorage`。
+
+本機 Worker／D1 全端模式：
+
+```bash
+npm run db:migrate:local
+npm run dev:cloudflare
+```
+
+開啟 `http://127.0.0.1:8787/#/login`。Wrangler 本機 D1 位於 `.wrangler/state`，不納入版本控制。
+
+完整品質閘門：
+
+```bash
+npm run lint
+npm run typecheck
+npm run test:run
+npm run test:e2e
+npm run test:e2e:cloudflare
+npm run build
+npm run build:cloudflare
+npm run demo:video:check
+```
+
+## Production 資源
+
+| 項目 | 名稱 |
+|---|---|
+| Worker | `flowops-warehouse-demo` |
+| D1 | `flowops-warehouse-demo` |
+| URL | `https://flowops-warehouse-demo.shawnhong1215.workers.dev` |
+| GitHub Environment | `production` |
+
+首次建立 D1：
+
+```bash
+npx wrangler login
+npx wrangler d1 create flowops-warehouse-demo
+```
+
+將輸出的 `database_id` 設定於 `wrangler.jsonc` 的 `DB` binding。Dashboard 操作路徑為：
+
+```text
+Cloudflare Dashboard → Storage & Databases → D1 SQL Database
+```
 
 官方文件：
 
 - [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/)
 - [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/)
 - [Wrangler D1 commands](https://developers.cloudflare.com/d1/wrangler-commands/)
+- [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/)
+- [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/)
 
-## 本機全端操作
+## 正式部署
 
-需求：Node.js 20.3 以上。
-
-```bash
-npm install
-npm run db:migrate:local
-npm run dev:cloudflare
-```
-
-前往 `http://127.0.0.1:8787/#/login`。Wrangler 會將本機 D1 保存於 `.wrangler/state`，此目錄不納入版本控制。
-
-常用檢查：
+Production 只接受 `master`：
 
 ```bash
-npm run typecheck
-npm run lint
-npm run test:run
-npm run test:e2e:cloudflare
-npm run build:cloudflare
-```
-
-## 首次建立遠端 D1
-
-### 1. 登入 Cloudflare
-
-前往 [Cloudflare Dashboard](https://dash.cloudflare.com/)，建立或登入免費帳號。
-
-也可在終端執行：
-
-```bash
-npx wrangler login
-```
-
-瀏覽器會開啟 Cloudflare 授權頁；確認授權後回到終端。
-
-### 2. 建立資料庫
-
-Cloudflare Dashboard 操作路徑：
-
-```text
-左側選單 → Storage & Databases → D1 SQL Database → Create database
-```
-
-Production 與 Staging 資料庫名稱：
-
-```text
-flowops-warehouse-demo
-flowops-warehouse-staging
-```
-
-亦可使用 CLI：
-
-```bash
-npx wrangler d1 create flowops-warehouse-demo
-npx wrangler d1 create flowops-warehouse-staging
-```
-
-建立完成後，將輸出的 `database_id` 填入根目錄 `wrangler.jsonc` 中 `DB` binding 的 `database_id`，不可保留全零 placeholder。
-
-### 3. 套用遠端 migration
-
-```bash
+npm run db:backup:production
 npm run db:migrate:remote
-```
-
-此指令會建立 sandbox、庫存、流水、訂單、品項、狀態歷程、異常、LPN、儲位、自動化設備、倉儲任務、任務事件與冪等鍵資料表。每次新增 migration 都必須先在本機驗證，再套用遠端。
-
-Staging 使用獨立 binding：
-
-```bash
-npm run db:migrate:staging
-npm run deploy:staging
-```
-
-目前環境：
-
-| 環境 | Worker | D1 |
-|---|---|---|
-| Local | `127.0.0.1:8787` | Wrangler local D1 |
-| Staging | `flowops-warehouse-staging.shawnhong1215.workers.dev` | `flowops-warehouse-staging` |
-| Production | `flowops-warehouse-demo.shawnhong1215.workers.dev` | `flowops-warehouse-demo` |
-
-### 4. 部署 workers.dev
-
-```bash
 npm run deploy:cloudflare
 ```
 
-部署完成後 Wrangler 會輸出 `https://<worker-name>.<subdomain>.workers.dev`。前往該網址的 `/#/login`，完成登入、入庫、訂單、異常與 Dashboard 驗收。
-
-也可讓完整 Cloudflare E2E 直接驗證遠端部署：
+部署完成後檢查：
 
 ```powershell
-$env:CLOUDFLARE_BASE_URL='https://<worker-name>.<subdomain>.workers.dev'
-npm run test:e2e:cloudflare
-Remove-Item Env:\CLOUDFLARE_BASE_URL
+Invoke-RestMethod 'https://flowops-warehouse-demo.shawnhong1215.workers.dev/api/health'
 ```
 
-本專案不需要自訂網域、Pages project、R2、KV、Queues、Durable Objects 或付費監控。
+回應需包含 `ok: true`、`environment: production`、預期版本、伺服器時間與 Request ID 回應標頭。
 
-## 公開試用資料規則
-
-- Worker 以 HttpOnly、SameSite=Lax cookie 建立匿名 `sandboxId`。
-- 帳密由 Worker 驗證，登入成功後另建立 8 小時 HttpOnly session。
-- 寫入 API 必須同時通過 session、CSRF token 與角色權限。
-- 登入失敗依 IP 與帳號套用 15 分鐘視窗限流。
-- 每個 sandbox 擁有獨立庫存、訂單、流水、異常、LPN、儲位及設備任務資料。
-- sandbox 有效期限為 24 小時。
-- Cron 每日刪除過期 sandbox，外鍵 cascade 同步清除關聯資料。
-- mutation 會傳送 `Idempotency-Key`，相同要求重送不會重複過帳。
-- 庫存 mutation 使用版本號檢查，舊畫面寫入回傳 `409 Conflict`。
-- 成功寫入會保存操作者、角色、Request ID、資源、摘要與時間。
-- 重置試用資料只重建目前訪客的 sandbox，不影響其他訪客。
-- 自動上架任務完成前不增加庫存；完成時以同一操作更新 LPN、儲位、庫存、流水、任務及設備狀態。
-- 公開帳號為固定情境資料，不代表企業帳號生命週期或真實員工身分。
-
-## GitHub Environment 與部署閘門
-
-`.github/workflows/cloudflare.yml` 使用手動 `workflow_dispatch`，部署前會執行 lint、typecheck、unit、local E2E 與 Worker/D1 E2E。
-
-GitHub repository 需設定兩個 Environment：`staging`、`production`，並配置：
+`.github/workflows/cloudflare.yml` 只允許從 `master` 手動啟動。Workflow 會先執行本機 unit、component、UI E2E 與 Worker／D1 E2E，再套用正式 migration 及部署 Worker。GitHub repository 的 `production` Environment 需設定：
 
 ```text
 CLOUDFLARE_API_TOKEN
 CLOUDFLARE_ACCOUNT_ID
 ```
 
-- Staging 可從功能分支部署。
-- Production workflow 僅接受 `master`。
-- 建議 Production environment 開啟 required reviewer。
-- migration 只可向前新增，不修改已套用檔案。
+Migration 只向前新增，不修改已套用的 SQL 檔案。
 
-## 備份與回復演練
+## 公開試用資料規則
 
-建立 SQL 匯出檔：
+- Worker 以 HttpOnly、SameSite=Lax cookie 建立 24 小時匿名 sandbox。
+- 登入後另建立 8 小時 HttpOnly session。
+- 寫入 API 必須通過 session、CSRF token 與角色權限。
+- 登入失敗依 IP 與帳號套用限流。
+- 每個 sandbox 的庫存、訂單、流水、異常、LPN、儲位及設備任務互相隔離。
+- Cron 定期清除過期 sandbox，外鍵 cascade 同步移除關聯資料。
+- Mutation 使用 `Idempotency-Key`，避免相同請求重複過帳。
+- 庫存 mutation 使用版本號檢查，舊畫面寫入回傳 `409 Conflict`。
+- 自動上架完成前不增加庫存；完成時同步更新 LPN、儲位、庫存、流水、任務及設備狀態。
+- 成功寫入保存操作者、角色、Request ID、資源摘要與時間。
+- 公開帳號與資料均為虛構情境，不應輸入真實個人或企業資訊。
+
+## 備份與回復
+
+建立正式資料庫匯出：
 
 ```bash
-npm run db:backup:staging
 npm run db:backup:production
 ```
 
-備份輸出位於 `backups/*.sql`，已排除版本控制，不應提交可能含營運資料的匯出檔。
-
-回復前必須先確認目標環境與檔案內容；建議先建立新的 D1，匯入後切換 binding，不直接覆蓋 Production：
+備份位於 `backups/*.sql` 且不納入版本控制。回復前應確認目標 database binding 與 SQL 內容；建議建立新的 D1、驗證後再切換 binding，不直接覆蓋現有資料庫。
 
 ```bash
 npx wrangler d1 create flowops-warehouse-restore
 npx wrangler d1 execute flowops-warehouse-restore --remote --file backups/flowops-production.sql
 ```
 
-回復驗收需執行 `/api/health`、登入、庫存查詢、訂單查詢與完整遠端 E2E。Worker 程式回復使用 Cloudflare deployment rollback；資料庫 schema 修正使用新 migration。
+Worker 程式回復使用 Cloudflare deployment rollback；資料庫 schema 修正使用新的 migration。
 
-## 免費方案與維護界線
+## 免費方案與系統邊界
 
-- Workers Free：每日 100,000 requests、每次請求 10ms CPU。
-- 靜態資產請求免費且不計入 Worker request 額度。
-- D1 Free：每日 500 萬 rows read、100,000 rows written；單一資料庫 500MB、帳號總容量 5GB。
-- 超過免費額度時不自動升級付費方案，服務可能暫停至額度重置。
+Workers 與 D1 免費額度可能調整，維護時以 Cloudflare 官方 pricing 頁面及 Dashboard 用量為準。專案不會自動升級付費方案；超過免費額度時服務可能受限。
 
-官方限制：[Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) 與 [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/)。
+AGV 與任務狀態是 Worker／D1 的應用層模擬，不包含 MQTT、OPC UA、PLC、WCS、感測器或真實設備網路。此公開專案不提供 SLA、合規稽核、長期備援、多租戶帳務、企業 SSO 或真實個資保存。
 
-維護工作限於依賴更新、migration 驗證、免費額度觀察、sandbox 清理、操作稽核與 E2E。AGV 與任務狀態是 Worker／D1 內的應用層模擬，不包含 MQTT、OPC UA、PLC、WCS 或真實設備網路。此專案不提供 SLA、合規稽核、長期備援、多租戶帳務或真實個資保存。
-
-目前開發環境使用 Node.js 20，因此 Wrangler 固定於相容的 4.85.0。正式依賴執行 `npm audit --omit=dev` 為零項弱點；完整 audit 的開發工具鏈警示須在升級 Node.js 22 與最新版 Wrangler 後重新評估，不應以 `npm audit fix --force` 強制改動主要版本。
-
-## 回復與故障處理
-
-- API 或 D1 異常：保留 GitHub Pages 的 localStorage 版本作為展示備援。
-- migration 失敗：不要修改已套用的 SQL，新增下一個修正 migration。
-- 遠端資料需重建：僅限此公開試用資料庫，先確認 database binding，再執行明確的 migration 或建立新 D1。
-- 部署後失敗：保留上一個 Worker version，使用 Cloudflare deployment rollback 回復。
+目前開發環境使用 Node.js 20，Wrangler 固定於相容版本。依賴升級必須先完成本機完整回歸，不使用 `npm audit fix --force` 強制變更主要版本。

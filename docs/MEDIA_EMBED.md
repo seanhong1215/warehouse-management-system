@@ -5,7 +5,7 @@
 ```html
 <a
   class="project-cover"
-  href="https://seanhong1215.github.io/warehouse-management-system/"
+  href="https://flowops-warehouse-demo.shawnhong1215.workers.dev/"
   aria-label="開啟 FlowOps 倉儲管理系統"
 >
   <video
@@ -14,10 +14,10 @@
     loop
     playsinline
     preload="metadata"
-    poster="https://seanhong1215.github.io/warehouse-management-system/media/warehouse-demo-poster.webp"
+    poster="https://flowops-warehouse-demo.shawnhong1215.workers.dev/media/warehouse-demo-poster.webp"
   >
     <source
-      src="https://seanhong1215.github.io/warehouse-management-system/media/warehouse-demo.mp4"
+      src="https://flowops-warehouse-demo.shawnhong1215.workers.dev/media/warehouse-demo.mp4"
       type="video/mp4"
     />
   </video>
