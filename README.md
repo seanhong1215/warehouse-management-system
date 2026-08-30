@@ -17,6 +17,25 @@
 
 </div>
 
+## 版本與分支導覽
+
+`master` 為四個階段功能收斂後的 v1.0.0 正式版；下列功能分支保留各階段的程式與文件，可切換比較架構演進或從指定階段建立實驗分支。
+
+| 分支 | 用途 | 主要功能 | 不包含／下一階段 |
+|---|---|---|---|
+| [`feature/v2-warehouse-flow`](https://github.com/seanhong1215/warehouse-management-system/tree/feature/v2-warehouse-flow) | 完整倉儲流程前端基線 | 動態出貨表單、庫存、訂單、退貨、異常、Dashboard、localStorage | Worker、D1、伺服器權限、自動化設備 |
+| [`feature/cloudflare-fullstack`](https://github.com/seanhong1215/warehouse-management-system/tree/feature/cloudflare-fullstack) | 第一個 Cloudflare 全端版本 | Worker REST API、D1、Repository 切換、匿名 sandbox、冪等寫入 | 完整 session／RBAC、安全稽核、自動化設備 |
+| [`feature/production-simulation`](https://github.com/seanhong1215/warehouse-management-system/tree/feature/production-simulation) | 正式營運控制情境 | 伺服器 session、四角色 RBAC、CSRF、限流、Request ID、稽核、庫存版本控制 | LPN、儲位、WES／AGV 任務 |
+| [`feature/automated-wms-simulation`](https://github.com/seanhong1215/warehouse-management-system/tree/feature/automated-wms-simulation) | 自動化倉儲功能基線 | LPN、儲位容量、上架任務、AGV 指派／故障／復原，以及前三階段全部能力 | 真實 PLC、WCS、感測器與設備控制 |
+| `master` | v1.0.0 正式整合版 | 四個階段全部功能、37 秒整合影片、Local 測試與單一 Cloudflare Production | 免費公開沙盒，不承擔企業 SLA |
+
+分支使用原則：
+
+- 一般新功能從最新 `master` 建立新的 `feature/*` 分支。
+- 若要研究或維護舊階段，從對應保留分支再建立新分支，不直接改寫階段基線。
+- 四條版本分支持續保留；未經明確確認不刪除。
+- 歷史分支文件記錄該階段當時的架構，當時使用的遠端測試資源不保證持續存在。
+
 ## 專案定位
 
 FlowOps 是一套物流與倉儲營運管理全端系統，整合收貨、LPN、儲位、自動上架任務、庫存、訂單配置、揀貨出貨、配送、退貨、異常追蹤與營運指標，提供可完整操作且資料互相連動的倉儲流程。
