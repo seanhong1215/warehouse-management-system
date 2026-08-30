@@ -18,6 +18,23 @@
 
 </div>
 
+## 版本定位與功能範圍
+
+分支：`feature/cloudflare-fullstack`
+
+此分支保存由純前端流程升級為 Cloudflare 全端架構的第一個版本，用於檢視同一套 React 頁面如何透過 Repository Pattern 在 localStorage 與 Worker／D1 之間切換。
+
+主要功能：
+
+- 完整保留第二版庫存、訂單、退貨與異常作業流程。
+- Cloudflare Worker REST API 與 D1 migrations。
+- `Local*Repository`／`Api*Repository` 資料模式切換。
+- 24 小時匿名 sandbox 與不同訪客資料隔離。
+- Mutation `Idempotency-Key`，避免入庫或訂單重送造成重複寫入。
+- Worker／D1 本機 E2E、遠端部署驗收與靜態資產整合。
+
+版本邊界：此階段以匿名公開 sandbox 為主，不包含完整伺服器 session、四角色 RBAC、CSRF、登入限流、操作稽核及 AGV 自動化任務。
+
 ## 專案定位
 
 FlowOps 是一套物流與倉儲營運管理前端，整合入庫、庫存、訂單配置、揀貨出貨、配送、退貨、異常追蹤與營運指標，提供可完整操作且資料互相連動的倉儲流程。
