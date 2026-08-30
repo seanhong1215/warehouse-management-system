@@ -17,6 +17,24 @@
 
 </div>
 
+## 版本定位與功能範圍
+
+分支：`feature/automated-wms-simulation`
+
+此分支保存四個階段中功能最完整的合併前版本，在營運安全層上加入 WMS 儲位／LPN 與簡化 WES／AGV 任務互動，也是 `master` 正式版的功能基線。
+
+主要功能：
+
+- 完整保留動態表單、庫存、訂單、退貨、異常與 Dashboard 閉環。
+- Worker／D1、伺服器 session、四角色 RBAC、CSRF、限流及操作稽核。
+- 倉庫收貨月台、貨架儲位、容量占用與 LPN handling unit。
+- 收貨建立上架任務，依序執行 queued、assigned、in_progress、completed。
+- AGV 電量排序指派、設備故障、任務 blocked、設備復原及重新排隊。
+- 完成上架後同步更新 LPN、儲位、庫存版本、入庫流水、待補貨訂單與 Dashboard。
+- 37 秒整合版影片、Local 測試環境與單一 Cloudflare Production 部署文件。
+
+版本邊界：AGV 與 WES 為應用層狀態模擬，不包含 PLC、WCS、MQTT、OPC UA、路徑規劃、交通管制、感測器或真實設備控制。
+
 ## 專案定位
 
 FlowOps 是一套物流與倉儲營運管理全端系統，整合收貨、LPN、儲位、自動上架任務、庫存、訂單配置、揀貨出貨、配送、退貨、異常追蹤與營運指標，提供可完整操作且資料互相連動的倉儲流程。
