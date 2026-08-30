@@ -8,6 +8,8 @@ React Static Assets
 Cloudflare Worker /api/*
        ├─ Session / RBAC / CSRF / Rate Limit
        ├─ Request ID / Security Headers / Audit
+       ├─ WMS Inventory / LPN / Location
+       ├─ Simplified WES Task / AGV Simulation
        ↓ DB binding
 Cloudflare D1（Staging / Production 隔離）
 ```
@@ -86,7 +88,7 @@ npx wrangler d1 create flowops-warehouse-staging
 npm run db:migrate:remote
 ```
 
-此指令會建立 sandbox、庫存、流水、訂單、品項、狀態歷程、異常與冪等鍵資料表。每次新增 migration 都必須先在本機驗證，再套用遠端。
+此指令會建立 sandbox、庫存、流水、訂單、品項、狀態歷程、異常、LPN、儲位、自動化設備、倉儲任務、任務事件與冪等鍵資料表。每次新增 migration 都必須先在本機驗證，再套用遠端。
 
 Staging 使用獨立 binding：
 
@@ -127,13 +129,14 @@ Remove-Item Env:\CLOUDFLARE_BASE_URL
 - 帳密由 Worker 驗證，登入成功後另建立 8 小時 HttpOnly session。
 - 寫入 API 必須同時通過 session、CSRF token 與角色權限。
 - 登入失敗依 IP 與帳號套用 15 分鐘視窗限流。
-- 每個 sandbox 擁有獨立庫存、訂單、流水及異常資料。
+- 每個 sandbox 擁有獨立庫存、訂單、流水、異常、LPN、儲位及設備任務資料。
 - sandbox 有效期限為 24 小時。
 - Cron 每日刪除過期 sandbox，外鍵 cascade 同步清除關聯資料。
 - mutation 會傳送 `Idempotency-Key`，相同要求重送不會重複過帳。
 - 庫存 mutation 使用版本號檢查，舊畫面寫入回傳 `409 Conflict`。
 - 成功寫入會保存操作者、角色、Request ID、資源、摘要與時間。
 - 重置試用資料只重建目前訪客的 sandbox，不影響其他訪客。
+- 自動上架任務完成前不增加庫存；完成時以同一操作更新 LPN、儲位、庫存、流水、任務及設備狀態。
 - 公開帳號為固定情境資料，不代表企業帳號生命週期或真實員工身分。
 
 ## GitHub Environment 與部署閘門
@@ -181,7 +184,7 @@ npx wrangler d1 execute flowops-warehouse-restore --remote --file backups/flowop
 
 官方限制：[Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) 與 [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/)。
 
-維護工作限於依賴更新、migration 驗證、免費額度觀察、sandbox 清理、操作稽核與 E2E。此專案不提供 SLA、合規稽核、長期備援、多租戶帳務或真實個資保存。
+維護工作限於依賴更新、migration 驗證、免費額度觀察、sandbox 清理、操作稽核與 E2E。AGV 與任務狀態是 Worker／D1 內的應用層模擬，不包含 MQTT、OPC UA、PLC、WCS 或真實設備網路。此專案不提供 SLA、合規稽核、長期備援、多租戶帳務或真實個資保存。
 
 目前開發環境使用 Node.js 20，因此 Wrangler 固定於相容的 4.85.0。正式依賴執行 `npm audit --omit=dev` 為零項弱點；完整 audit 的開發工具鏈警示須在升級 Node.js 22 與最新版 Wrangler 後重新評估，不應以 `npm audit fix --force` 強制改動主要版本。
 

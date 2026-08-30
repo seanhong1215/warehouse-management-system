@@ -20,7 +20,7 @@
 
 ## 專案定位
 
-FlowOps 是一套物流與倉儲營運管理全端系統，整合入庫、庫存、訂單配置、揀貨出貨、配送、退貨、異常追蹤與營運指標，提供可完整操作且資料互相連動的倉儲流程。
+FlowOps 是一套物流與倉儲營運管理全端系統，整合收貨、LPN、儲位、自動上架任務、庫存、訂單配置、揀貨出貨、配送、退貨、異常追蹤與營運指標，提供可完整操作且資料互相連動的倉儲流程。
 
 專案提供兩種資料模式：GitHub Pages 使用 fixtures 與版本化 `localStorage`；Cloudflare build 使用同網域 Worker REST API 與 D1。兩種模式共用 Repository interfaces 與相同 React 頁面，因此可獨立驗證前端備援及完整全端互動。
 
@@ -33,7 +33,7 @@ Cloudflare 模式由 Worker 驗證帳號與角色，使用 HttpOnly session cook
 | 角色 | 帳號 | 密碼 | 主要權限 |
 |---|---|---|---|
 | 管理員 | `demo@flowops.tw` | `FlowOps2026!` | 全部操作、重置與稽核 |
-| 庫存人員 | `inventory@flowops.tw` | `Stock2026!` | 入庫、盤點、調撥與訂單作業推進 |
+| 庫存人員 | `inventory@flowops.tw` | `Stock2026!` | 收貨、AGV 任務、入庫、盤點、調撥與訂單作業推進 |
 | 訂單人員 | `orders@flowops.tw` | `Orders2026!` | 建立訂單、訂單推進與異常處理 |
 | 主管唯讀 | `viewer@flowops.tw` | `View2026!` | 營運資料、系統狀態與稽核檢視 |
 
@@ -46,6 +46,9 @@ Cloudflare 模式由 Worker 驗證帳號與角色，使用 HttpOnly session cook
 - 草稿自動保存，重新整理後恢復目前步驟與內容。
 - 帳面量、保留量、可用量與不可變更的庫存流水。
 - 入庫、庫間調撥、盤點及退貨處置。
+- 收貨建立 LPN、儲位容量管理與自動上架任務佇列。
+- AGV 指派、搬運、完成、故障及復原重新排隊模擬。
+- 自動上架完成後同步更新庫存、流水、待補貨訂單與 Dashboard。
 - 訂單待補貨、待揀貨、揀貨中、待出貨、配送中及完成狀態。
 - 缺貨自動建立異常，補貨後重新配置並結案。
 - 訂單取消釋放保留量；良品退貨回補庫存。
@@ -61,6 +64,9 @@ Cloudflare 模式由 Worker 驗證帳號與角色，使用 HttpOnly session cook
 
 ```text
 入庫：入庫過帳 → 可用庫存 → 庫存流水 → Dashboard
+
+自動上架：收貨 → 建立 LPN → 等待指派 → AGV 搬運
+        → 儲位上架 → 庫存入帳／流水 → Dashboard
 
 出貨：客戶 → 出貨訂單 → 配置／保留 → 揀貨
      → 待出貨 → 配送 → 完成 → Dashboard
@@ -154,6 +160,9 @@ npm run demo:video:check  # MP4 codec / duration / dimensions / size
 - Request ID、安全標頭、操作稽核與系統狀態。
 - 庫存 optimistic locking 與 stale version 409。
 - 主管唯讀角色的導覽與寫入入口限制。
+- 收貨建立 LPN、AGV 任務狀態推進與儲位容量更新。
+- AGV 故障阻擋、設備復原與任務重新排隊。
+- 自動上架完成前庫存不變，完成後建立入庫流水並同步入帳。
 
 `master` push 後，GitHub Actions 會重新執行 lint、typecheck、unit/component、E2E 與正式 build；全部通過才部署 Pages。Cloudflare workflow 由 GitHub Environment 控制，Staging 可由功能分支手動部署，Production 僅允許 `master`。
 
@@ -169,13 +178,13 @@ npm run demo:video:check
 - `public/media/warehouse-demo.mp4`
 - `public/media/warehouse-demo-poster.webp`
 
-影片規格為 1440×810、H.264、yuv420p、30–60 秒且低於 10MB。現有影片涵蓋 Dashboard、庫存入庫與流水、動態訂單表單、缺貨配置、訂單中心及異常追蹤。
+影片規格為 1440×810、H.264、yuv420p、30–60 秒且低於 10MB。現有影片涵蓋 Dashboard、庫存入庫與流水、動態訂單表單、缺貨配置、訂單中心及異常追蹤；自動化倉儲段落將在功能驗收確認後再更新。
 
 外部網站的媒體嵌入方式見 [docs/MEDIA_EMBED.md](./docs/MEDIA_EMBED.md)。
 
 ## 營運模擬範圍
 
-Cloudflare build 已使用 `Api*Repository`、Worker API 與 D1 保存 session、訂單、庫存、流水、異常及稽核資料；GitHub Pages 繼續使用 `Local*Repository` 作為獨立備援。此版本可模擬正式營運的身分、權限、環境隔離、資料一致性、部署與回復流程，但仍是免費公開沙盒，不承擔 SLA、真實個資、企業 SSO、設備整合或災難復原承諾。完整建立、部署及維護方式見 [Cloudflare 免費全端操作](./docs/CLOUDFLARE_FREE.md)。
+Cloudflare build 已使用 `Api*Repository`、Worker API 與 D1 保存 session、訂單、庫存、流水、異常、LPN、儲位、設備任務及稽核資料；GitHub Pages 繼續使用 `Local*Repository` 作為獨立備援。此版本可模擬正式營運的身分、權限、環境隔離、資料一致性、部署與回復流程，也能呈現 WMS 與簡化 WES 的任務互動；AGV 回報為應用層狀態模擬，不會控制真實 PLC、WCS、輸送線或搬運設備。專案仍是免費公開沙盒，不承擔 SLA、真實個資、企業 SSO、設備整合或災難復原承諾。完整建立、部署及維護方式見 [Cloudflare 免費全端操作](./docs/CLOUDFLARE_FREE.md)。
 
 ## 授權
 
