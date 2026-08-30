@@ -5,7 +5,7 @@
   "compatibility_date": "2026-05-01",
   "vars": {
     "APP_ENVIRONMENT": "production",
-    "APP_VERSION": "2026.08.29"
+    "APP_VERSION": "2026.08.30"
   },
   "assets": {
     "directory": "./dist",
@@ -32,7 +32,7 @@
       "name": "flowops-warehouse-staging",
       "vars": {
         "APP_ENVIRONMENT": "staging",
-        "APP_VERSION": "2026.08.29-rc"
+        "APP_VERSION": "2026.08.30-automation-rc"
       },
       "d1_databases": [
         {
